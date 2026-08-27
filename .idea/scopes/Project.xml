@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Project" pattern="file[InteractiveStreamServer]:apps//*||file[InteractiveStreamServer]:core//*||file[InteractiveStreamServer]:docs//*||file[InteractiveStreamServer]:overlays//*||file[InteractiveStreamServer]:tools//*||file[InteractiveStreamServer]:webapps//*||file:.env||file:.env.example||file:.gitignore||file:launcher.py||file:README.md||file:requirements.txt||file:sandbox.py||file:server.py||file:sio_server.py" />
+</component>

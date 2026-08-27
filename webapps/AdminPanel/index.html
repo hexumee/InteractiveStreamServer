@@ -1,0 +1,262 @@
+<html>
+    <head>
+        <meta charset="utf-8">
+        <title>Пульт от ядерки</title>
+        <link rel="stylesheet" href="webpanel/style.css">
+        <script src="webpanel/main.js"></script>
+    </head>
+    <body>
+        <iframe id="portal" style="display: none;"></iframe>
+
+        <!-- http://localhost:8000/add_payload?payload_type={PayloadType.TOPIC.value}&payload_service={PayloadService.DISCORD.value}&lang={str(inter.guild_locale)}&user={inter.author.name}&text={urllib.parse.quote_from_bytes(topic.encode('utf-8'))}&link=&preference=&voice_model=&amount=0&currency={CurrencyType.RUB.value}&payload_target={PayloadTarget.DISCORD.value} -->
+        
+        <div class="api_endpoint" id="add_payload">
+            <h4>Ручное добавление активности</h4>
+            <form id="addPayloadForm" name="addPayloadForm">
+                <div>
+                    <div class="info_field">
+                        <label for="payload_type">Тип активности</label>
+                        <select id="payload_type" name="payload_type" required>
+                            <option value="NAMED_DUMMY">NAMED_DUMMY</option>
+                            <option value="TOPIC">TOPIC</option>
+                            <option value="MASHUP">MASHUP</option>
+                            <option value="STANDUP">STANDUP</option>
+                            <option value="CHAT">CHAT</option>
+                        </select>
+                    </div>
+
+                    <div class="info_field">
+                        <label for="payload_service">Сервис</label>
+                        <select id="payload_service" name="payload_service" required>
+                            <option value="Discord">Discord</option>
+                            <option value="Telegram">Telegram</option>
+                            <option value="DonationAlerts">DonationAlerts</option>
+                            <option value="DonatePay">DonatePay</option>
+                        </select>
+                    </div>
+
+                    <div class="info_field">
+                        <label for="user">Ник</label>
+                        <input type="text" id="user" name="user" required>
+                    </div>
+                    
+                    <div class="info_field">
+                        <label for="text">Текст</label>
+                        <input type="text" id="text" name="text" required>
+                    </div>
+
+                    <div class="info_field">
+                        <label for="link">Ссылка</label>
+                        <input type="text" id="link" name="link" required>
+                    </div>
+
+                    <div class="info_field">
+                        <label for="preference">Персонаж</label>
+                        <select id="preference" name="preference" required>
+                            <option value="">нет</option>
+                            <option value="Aether">Итэр</option>
+                            <option value="Ajaw">Ахав</option>
+                            <option value="Albedo">Альбедо</option>
+                            <option value="Alhaitham">Альхайтам</option>
+                            <option value="Aloy">Элой</option>
+                            <option value="Amber">Эмбер</option>
+                            <option value="Arlecchino">Арлекино</option>
+                            <option value="Ayaka">Аяка</option>
+                            <option value="Ayato">Аято</option>
+                            <option value="Baizhu">Байчжу</option>
+                            <option value="Barbara">Барбара</option>
+                            <option value="Beidou">Бэйдоу</option>
+                            <option value="Bennett">Беннет</option>
+                            <option value="Candace">Кандакия</option>
+                            <option value="Capitano">Капитано</option>
+                            <option value="Charlotte">Шарлотта</option>
+                            <option value="Chasca">Часка</option>
+                            <option value="Chevreuse">Шеврёз</option>
+                            <option value="Chiori">Тиори</option>
+                            <option value="Chongyun">Чунюнь</option>
+                            <option value="Clorinde">Клоринда</option>
+                            <option value="Collei">Коллеи</option>
+                            <option value="Cyno">Сайно</option>
+                            <option value="Dahlia">Далия</option>
+                            <option value="Dainsleif">Дайнслейф</option>
+                            <option value="Dehya">Дэхья</option>
+                            <option value="Diluc">Дилюк</option>
+                            <option value="Diona">Диона</option>
+                            <option value="Dori">Дори</option>
+                            <option value="Dottore">Дотторе</option>
+                            <option value="Eula">Эола</option>
+                            <option value="Faruzan">Фарузан</option>
+                            <option value="Fischl">Фишль</option>
+                            <option value="Freminet">Фремине</option>
+                            <option value="Furina">Фурина</option>
+                            <option value="Gaming">Камин</option>
+                            <option value="Ganyu">Ганью</option>
+                            <option value="Gorou">Горо</option>
+                            <option value="Heizou">Хэйдзо</option>
+                            <option value="Hutao">Хутао</option>
+                            <option value="Jean">Джинн</option>
+                            <option value="Iansan">Иансан</option>
+                            <option value="Ineffa">Инеффа</option>
+                            <option value="Itto">Итто</option>
+                            <option value="Kazuha">Кадзуха</option>
+                            <option value="Kaeya">Кэйа</option>
+                            <option value="Kaveh">Кавех</option>
+                            <option value="Keqing">Кэцин</option>
+                            <option value="Kirara">Кирара</option>
+                            <option value="Klee">Кли</option>
+                            <option value="Kokomi">Кокоми</option>
+                            <option value="KujouSara">Сара</option>
+                            <option value="Shinobu">Синобу</option>
+                            <option value="Lanyan">Ланьянь</option>
+                            <option value="Layla">Лайла</option>
+                            <option value="Lisa">Лиза</option>
+                            <option value="Lumine">Люмин</option>
+                            <option value="Lynette">Линетт</option>
+                            <option value="Lyney">Лини</option>
+                            <option value="Mavuika">Мавуика</option>
+                            <option value="Mizuki">Мидзуки</option>
+                            <option value="Mika">Мика</option>
+                            <option value="Mona">Мона</option>
+                            <option value="Nahida">Нахида</option>
+                            <option value="Navia">Навия</option>
+                            <option value="Neuvillette">Нёвиллет</option>
+                            <option value="Nilou">Нилу</option>
+                            <option value="Ningguang">Нингуан</option>
+                            <option value="Noelle">Ноэлль</option>
+                            <option value="Oz">Оз</option>
+                            <option value="Ororon">Оророн</option>
+                            <option value="Paimon">Паймон</option>
+                            <option value="Qiqi">Цици</option>
+                            <option value="Raiden">Райден</option>
+                            <option value="Razor">Рэйзор</option>
+                            <option value="Rosaria">Розария</option>
+                            <option value="Sayu">Саю</option>
+                            <option value="Sethos">Сетос</option>
+                            <option value="Shenhe">Шэньхэ</option>
+                            <option value="Sigewinne">Сиджвин</option>
+                            <option value="Signora">Синьора</option>
+                            <option value="Skirk">Скирк</option>
+                            <option value="Sucrose">Сахароза</option>
+                            <option value="Tartaglia">Тарталья</option>
+                            <option value="Thoma">Тома</option>
+                            <option value="Tighnari">Тигнари</option>
+                            <option value="Varesa">Вареса</option>
+                            <option value="Venti">Венти</option>
+                            <option value="Wanderer">Странник</option>
+                            <option value="Wriothesley">Ризли</option>
+                            <option value="Xiangling">Сянлин</option>
+                            <option value="Xianyun">Сяньюнь</option>
+                            <option value="Xiao">Сяо</option>
+                            <option value="Xilonen">Шилонен</option>
+                            <option value="Xingqiu">Синцю</option>
+                            <option value="Xinyan">Синьянь</option>
+                            <option value="Citlali">Ситлали</option>
+                            <option value="Yae Miko">Яэмико</option>
+                            <option value="Yanfei">Яньфэй</option>
+                            <option value="Yaoyao">Яояо</option>
+                            <option value="Yelan">Елань</option>
+                            <option value="Yoimiya">Ёимия</option>
+                            <option value="Yunjin">Юньцзинь</option>
+                            <option value="Zhongli">Чжунли</option>
+                        </select>
+                    </div>
+
+                    <div class="info_field">
+                        <label for="voice_model">Голосовая модель</label>
+                        <select id="voice_model" name="voice_model" required>
+                            <option value="">нет</option>
+                            <option value="any">любая</option>
+                            <option value="">Японская</option>
+                            <option value="EN">Английская</option>
+                        </select>
+                    </div>
+                </div>
+        
+                <button type="button" onclick="addPayload()">Отправить</button>
+            </form>
+        </div>
+
+        <div class="api_endpoint" id="skip_by_id">
+            <h4>Пропуск будущей темы</h4>
+            <form id="skipByIdForm" name="skipByIdForm">
+                <div>
+                    <div class="info_field">
+                        <label for="id">ID</label>
+                        <input type="number" id="id" name="id" required>
+                    </div>
+                </div>
+        
+                <button type="button" onclick="skipById()">Пропустить</button>
+            </form>
+        </div>
+
+        <div class="api_endpoint" id="push_ready_payload">
+            <h4>Показ предыдущей темы</h4>
+            <form id="pushReadyPayloadForm" name="pushReadyPayloadForm">
+                <div>
+                    <div class="info_field">
+                        <label for="id">ID</label>
+                        <input type="number" id="id" name="id" required>
+                    </div>
+            
+                    <div class="info_field">
+                        <label for="type">Тип</label>
+                        <select id="type" name="type" required>
+                            <option value="TOPIC">TOPIC</option>
+                            <option value="MASHUP">MASHUP</option>
+                            <option value="STANDUP">STANDUP</option>
+                        </select>
+                    </div>
+
+                    <div class="info_field">
+                        <label for="target">Цель</label>
+                        <select id="target" name="target" required>
+                            <option value="Discord">Discord</option>
+                            <option value="Telegram">Telegram</option>
+                        </select>
+                    </div>
+                </div>
+        
+                <button type="button" onclick="pushReadyPayload()">Показать</button>
+            </form>
+        </div>
+
+        <div class="api_endpoint" id="remove_character">
+            <h4>Удалить донатера со сцены</h4>
+            <form id="removeCharacterForm" name="removeCharacterForm">
+                <div>
+                    <div class="info_field">
+                        <label for="id">ID</label>
+                        <input type="number" id="id" name="id" required>
+                    </div>
+                </div>
+        
+                <button type="button" onclick="removeCharacter()">Удалить</button>
+            </form>
+        </div>
+
+        <div class="api_endpoint" id="remove_asu">
+            <h4>Удалить "неправильную" тему</h4>
+            <form id="removeAsuForm" name="removeAsuForm">
+                <div>
+                    <div class="info_field">
+                        <label for="id">ID</label>
+                        <input type="number" id="id" name="id" required>
+                    </div>
+                </div>
+        
+                <button type="button" onclick="removeAsu()">Удалить</button>
+            </form>
+        </div>
+
+        <div class="api_endpoint" id="skip_scene">
+            <h4>Пропуск текущей сцены</h4>
+            <button type="button" onclick="skipScene()">Пропустить</button>
+        </div>
+
+        <div class="api_endpoint" id="toggle_bot_sleep">
+            <h4>Управление ботом</h4>
+            <button type="button" onclick="toggleBotSleep()">Усыпить/Разбудить бота</button>
+        </div>
+    </body>
+</html>

@@ -1,0 +1,9 @@
+@font-face {
+    font-family: 'Default_JP';
+    src: url('Default_JP.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'Apple Color Emoji';
+    src: url('Apple Color Emoji.ttf') format('truetype');
+}

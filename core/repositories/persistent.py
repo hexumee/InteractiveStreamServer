@@ -1,0 +1,64 @@
+import os
+import shutil
+from pathlib import Path
+
+from core.base import Repository
+
+
+class PersistentRepository(Repository):
+    def __init__(self, mount_point: str) -> None:
+        super().__init__()
+
+        self.mount_point = mount_point
+
+        os.makedirs(fr"{mount_point}OBS Recordings", exist_ok=True)
+        os.makedirs(fr"{mount_point}output", exist_ok=True)
+
+    def prepare(self, path: str) -> None:
+        os.makedirs(Path(self.mount_point).joinpath(path), exist_ok=True)
+
+    def expand(self, path: str, file: str) -> Path:
+        return Path(self.mount_point).joinpath(path).joinpath(file)
+
+    def provide(self, path: str) -> Path:
+        return Path(self.mount_point).joinpath(path)
+
+    def list(self, path: str) -> list[str]:
+        return os.listdir(Path(self.mount_point).joinpath(path))
+
+    def exists(self, path: str, file: str, emptiness_intolerance: bool = False) -> bool:
+        full_path = Path(self.mount_point).joinpath(path).joinpath(file)
+
+        if emptiness_intolerance:
+            return full_path.exists() and full_path.stat().st_size > 0
+
+        return full_path.exists()
+
+    def read(self, path: str, file: str) -> str:
+        with open(Path(self.mount_point).joinpath(path).joinpath(file), "r", encoding="utf-8") as f:
+            return "".join(f.readlines())
+
+    def write(self, path: str, file: str, data: str | bytes) -> None:
+        if isinstance(data, str):
+            with open(Path(self.mount_point).joinpath(path).joinpath(file), "w", encoding="utf-8") as f:
+                f.write(data)
+        elif isinstance(data, bytes):
+            with open(Path(self.mount_point).joinpath(path).joinpath(file), "wb") as f:
+                f.write(data)
+
+    def delete(self, path: str, entry: str) -> None:
+        obj = Path(self.mount_point).joinpath(path).joinpath(entry)
+
+        if obj.is_dir():
+            shutil.rmtree(obj)
+        else:
+            os.remove(obj)
+
+    def copy(self, path: str, source: str) -> None:
+        shutil.copy(source, Path(self.mount_point).joinpath(path))
+
+    def move(self, path: str, source: str) -> None:
+        shutil.move(source, Path(self.mount_point).joinpath(path))
+
+    def rename(self, path: str, file: str, new_name: str) -> None:
+        os.rename(Path(self.mount_point).joinpath(path).joinpath(file), Path(self.mount_point).joinpath(path).joinpath(new_name))
