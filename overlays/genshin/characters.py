@@ -2477,6 +2477,7 @@ CASES_MAP = {
     "Маланой": CHARACTERS_INFO["Муалани"],
 
     'Навия': CHARACTERS_INFO["Навия"],
+    'Навиа': CHARACTERS_INFO["Навия"],
     "Навии": CHARACTERS_INFO["Навия"],
     "Навие": CHARACTERS_INFO["Навия"],
     "Навию": CHARACTERS_INFO["Навия"],
