@@ -14,7 +14,7 @@ from telethon.tl.types import DocumentAttributeVideo
 from common.settings import *
 
 from core.providers import DEPENDENCY_PROVIDER
-from core.types import ActivityVariantType
+from core.types import ActivityVariantType, OverlayVariantType
 
 from tools.fast_telethon import upload_file
 
@@ -83,6 +83,12 @@ async def process_upload(client, task_data):
     thumbnail_path = await asyncio.to_thread(get_thumbnail, video_path)
     duration = await asyncio.to_thread(get_length, video_path)
     attrs = DocumentAttributeVideo(round_message=False, supports_streaming=True, duration=duration, w=VIDEO_DIMENSION_X, h=VIDEO_DIMENSION_Y)
+
+    match OverlayVariantType(os.environ["OVERLAY_MODE"]):
+        case OverlayVariantType.GENSHIN:
+            caption_text += "\n\n#нейрогеншин"
+        case OverlayVariantType.STARRAIL:
+            caption_text += "\n\n#нейростаррейл"
 
     print(f"Going to upload {video_path}")
 

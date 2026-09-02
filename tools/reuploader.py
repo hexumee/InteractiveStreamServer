@@ -11,7 +11,7 @@ from telethon.errors import FloodWaitError
 from telethon.tl.types import DocumentAttributeVideo
 
 from core.providers import DEPENDENCY_PROVIDER
-from core.types import ActivityVariantType
+from core.types import ActivityVariantType, OverlayVariantType
 
 from tools.fast_telethon import upload_file
 
@@ -78,6 +78,12 @@ def upload(video_path: str, json_path: str):
     caption_text = f"{payload_type} #{payload_id} от **{payload_creator}**:\n{payload_extension}"
     thumbnail_path = get_thumbnail(video_path)
     duration = get_length(video_path)
+
+    match OverlayVariantType(os.environ["OVERLAY_MODE"]):
+        case OverlayVariantType.GENSHIN:
+            caption_text += "\n\n#нейрогеншин"
+        case OverlayVariantType.STARRAIL:
+            caption_text += "\n\n#нейростаррейл"
 
     print(f"Going to upload {video_path}")
 
