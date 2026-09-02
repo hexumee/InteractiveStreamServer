@@ -2,7 +2,7 @@
 MAX_VISIBLE_QUEUE_SIZE = 15
 
 # Максимальная длина темы
-MAX_TOPIC_LENGTH = 240
+MAX_TOPIC_LENGTH = 360
 
 # Размер страницы селектора
 PAGE_SIZE = 25

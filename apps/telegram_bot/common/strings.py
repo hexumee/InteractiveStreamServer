@@ -19,7 +19,7 @@ INF_TECH_ISSUES = "Этот режим пока недоступен."
 
 
 # Ошибки текстовых активностей
-ERR_LONG_MESSAGE = "Длина темы должна быть не более 240 символов."
+ERR_LONG_MESSAGE = "Длина темы должна быть не более 360 символов."
 ERR_REGEX_MISMATCH = "Используй только алфавит и знаки пунктуации."
 ERR_NEEDED_TWO_AT_LEAST = "Нужно как минимум 2 персонажа в теме, найдено %s"
 ERR_COMMAND_LIKE_TOPIC = "Тема не может быть командой бота."
@@ -38,7 +38,7 @@ ERR_WENT_WRONG = "Похоже, что-то пошло не так... (%s).\n%s"
 
 
 # Прочее
-INF_WAITING_FOR_TOPIC = "Напиши тему (не более 240 символов)."
+INF_WAITING_FOR_TOPIC = "Напиши тему (не более 360 символов)."
 INF_WAITING_FOR_LINK = "Напиши ссылку на видео с YouTube."
 INF_WAITING_FOR_VOICE_MODEL = "Выбери голосовую модель"
 INF_WAITING_FOR_CHARACTER = "Выбери персонажа"

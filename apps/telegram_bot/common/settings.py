@@ -5,7 +5,7 @@ DEFINED_COMMANDS = ['/start', '/topic', '/mashup', '/standup', '/chat']
 PAGE_SIZE = 25
 
 # Максимальная длина темы
-MAX_TOPIC_LENGTH = 240
+MAX_TOPIC_LENGTH = 360
 
 # regexp для валидации текста
 VALID_CHARACTERS_MATCHER = r'[A-Za-zА-Яа-яËЁёë0-9,.?!~`@\"\'#№$;:%^:&*()_\-=+\\\/\[\]{}<>«»“”–—‒… ]+'
