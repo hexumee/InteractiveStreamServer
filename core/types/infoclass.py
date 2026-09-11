@@ -4,7 +4,7 @@ from core.types import ActivityVariantType, ActivitySourceType, StatusType
 
 @dataclass
 class ActivityInfo:
-    row_id: int
+    row_id: int | None
     payload_type: ActivityVariantType
     payload_service: ActivitySourceType
     user: str
@@ -29,3 +29,10 @@ class DonationInfo:
     user: str
     comment: str
     without_fee: bool
+
+
+@dataclass
+class DummyInfo:
+    id: int
+    user: str
+    preference: str

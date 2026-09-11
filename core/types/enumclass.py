@@ -49,7 +49,7 @@ class RepositoryVariantType(Enum):
     RAMDISK = "RAMDISK"
 
 
-# Источние: https://github.com/centrifugal/protocol/blob/f6f06e159772d8d700509f2b975c0ac573da44ba/definitions/client.proto
+# Источник: https://github.com/centrifugal/protocol/blob/f6f06e159772d8d700509f2b975c0ac573da44ba/definitions/client.proto
 class CentrifugeEventType(Enum):
     CONNECT = 0
     SUBSCRIBE = 1

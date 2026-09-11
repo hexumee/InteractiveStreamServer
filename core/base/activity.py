@@ -22,8 +22,10 @@ class Activity(ABC):
         self.activity_source = activity_source
         self.activity_variant = activity_variant
 
+        self._repository = DEPENDENCY_PROVIDER.provide_repository()
+
         self.payload_path = f"output/{self.activity_source.value}/{self.activity_variant.value}/{self.activity_id}/"
-        DEPENDENCY_PROVIDER.provide_repository().prepare(self.payload_path)
+        self._repository.prepare(self.payload_path)
 
         self.payload_manifest_data = {"type": self.activity_variant.value,
                                       "from": additional_info.get("from"),
@@ -33,10 +35,10 @@ class Activity(ABC):
                                       "payload": []}
 
     def has_cached_response(self) -> bool:
-        return DEPENDENCY_PROVIDER.provide_repository().exists(self.payload_path, "cached_response.txt")
+        return self._repository.exists(self.payload_path, "cached_response.txt")
 
     def get_cached_response(self) -> str:
-        return DEPENDENCY_PROVIDER.provide_repository().read(self.payload_path, "cached_response.txt")
+        return self._repository.read(self.payload_path, "cached_response.txt")
 
     def set_cached_response(self, response: str) -> None:
         response = response.replace("\n\n", "\n")
@@ -65,7 +67,7 @@ class Activity(ABC):
         print("==========================")
 
         if len(lines) > 0:
-            DEPENDENCY_PROVIDER.provide_repository().write(self.payload_path, "cached_response.txt", filtered_response)
+            self._repository.write(self.payload_path, "cached_response.txt", filtered_response)
         else:
             raise ValueError("Final response can't be empty!")
 
@@ -74,9 +76,9 @@ class Activity(ABC):
         raise NotImplementedError
 
     def generate_manifest(self) -> None:
-        DEPENDENCY_PROVIDER.provide_repository().write(self.payload_path, "manifest.json", json.dumps(self.payload_manifest_data, ensure_ascii=False, indent=4))
+        self._repository.write(self.payload_path, "manifest.json", json.dumps(self.payload_manifest_data, ensure_ascii=False, indent=4))
 
     def cleanup(self) -> None:
-        for entry in DEPENDENCY_PROVIDER.provide_repository().list(self.payload_path):
+        for entry in self._repository.list(self.payload_path):
             if entry not in ("manifest.json", "cached_response.txt", "vocals.wav", "instrumental.wav", "result.wav") and not entry.startswith("phrase_"):
-                DEPENDENCY_PROVIDER.provide_repository().delete(self.payload_path, entry)
+                self._repository.delete(self.payload_path, entry)

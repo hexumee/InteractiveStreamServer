@@ -4,6 +4,7 @@ import os
 import pydub
 import random
 import regex
+import subprocess
 
 from core.base import Activity
 from core.providers import DEPENDENCY_PROVIDER
@@ -26,6 +27,11 @@ class Topic(Activity):
 
         self.topic_characters_keys, self.topic_characters = self.find_characters_in_topic()
         self.region = self.find_region_clues()
+
+        self._database = DEPENDENCY_PROVIDER.provide_database()
+        self._repository = DEPENDENCY_PROVIDER.provide_repository()
+        self._bert = DEPENDENCY_PROVIDER.provide_bert()
+        self._rvc = DEPENDENCY_PROVIDER.provide_rvc()
 
     def find_region_clues(self) -> str:
         character_regions = [character["region"] for character in self.topic_characters]
@@ -112,8 +118,8 @@ class Topic(Activity):
 
         return BASE_PROMPT.format(", ".join(characters_with_description), self.payload_manifest_data["topic"])
 
-    def generate_payload(self) -> None:
-        DEPENDENCY_PROVIDER.provide_database().update_activity_status(self.activity_id, StatusType.IN_PROGRESS)
+    async def generate_payload(self) -> None:
+        await self._database.update_activity_status(self.activity_id, StatusType.IN_PROGRESS)
 
         lines = self.get_cached_response().split("\n")
         merge_map = {}
@@ -130,64 +136,93 @@ class Topic(Activity):
                 print(f"{index + 1}/{len(lines)} | {voice_model}: {character_phrase}")
 
                 if character_phrase != "" and character_phrase != "...":
-                    if not DEPENDENCY_PROVIDER.provide_repository().exists(self.payload_path, f"raw_phrase_{index}.wav", emptiness_intolerance=True):
-                        asyncio.run(edge_tts.Communicate(character_phrase, base_voice_model, rate="+3%").save(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"raw_phrase_{index}.wav")))
+                    if not self._repository.exists(self.payload_path, f"raw_phrase_{index}.wav", emptiness_intolerance=True):
+                        await edge_tts.Communicate(character_phrase, base_voice_model, rate="+3%").save(self._repository.expand(self.payload_path, f"raw_phrase_{index}.wav"))
                 else:
-                    DEPENDENCY_PROVIDER.provide_repository().copy(self.payload_path, "media/silence.wav")
-                    DEPENDENCY_PROVIDER.provide_repository().rename(self.payload_path, "silence.wav", f"raw_phrase_{index}.wav")
+                    self._repository.copy(self.payload_path, "media/silence.wav")
+                    self._repository.rename(self.payload_path, "silence.wav", f"raw_phrase_{index}.wav")
 
                 self.payload_manifest_data["payload"].append({"actor": CHARACTER_NAME_MATCHER[character_name]["actor"], "phrase": character_phrase, "audio_path": f"{self.payload_path}phrase_{index}.wav"})
 
-                duration = pydub.AudioSegment.from_file(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"raw_phrase_{index}.wav")).duration_seconds
+                audio = await asyncio.to_thread(pydub.AudioSegment.from_file, self._repository.expand(self.payload_path, f"raw_phrase_{index}.wav"))
+                duration = audio.duration_seconds
 
                 if CHARACTER_NAME_MATCHER[character_name]["actor"] in merge_map:
                     merge_map[CHARACTER_NAME_MATCHER[character_name]["actor"]].append({"index": index,
-                                                                                       "path": str(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"raw_phrase_{index}.wav")),
+                                                                                       "path": str(self._repository.expand(self.payload_path, f"raw_phrase_{index}.wav")),
                                                                                        "length": duration,
                                                                                        "silence": False if character_phrase != "" and character_phrase != "..." else True,
                                                                                        "voice_model": voice_model,
                                                                                        "transpose": CHARACTER_NAME_MATCHER[character_name]["transpose_en"] if using_eng_vm else CHARACTER_NAME_MATCHER[character_name]["transpose"]})
                 else:
                     merge_map.update({CHARACTER_NAME_MATCHER[character_name]["actor"]: [{"index": index,
-                                                                                         "path": str(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"raw_phrase_{index}.wav")),
+                                                                                         "path": str(self._repository.expand(self.payload_path, f"raw_phrase_{index}.wav")),
                                                                                          "length": duration,
                                                                                          "silence": False if character_phrase != "" and character_phrase != "..." else True,
                                                                                          "voice_model": voice_model,
                                                                                          "transpose": CHARACTER_NAME_MATCHER[character_name]["transpose_en"] if using_eng_vm else CHARACTER_NAME_MATCHER[character_name]["transpose"]}]})
 
-        for (index, data) in zip(list(range(len(lines))), DEPENDENCY_PROVIDER.provide_bert().predict([regex.match(PATTERN_CHARACTER_PHRASE_DETECTOR, line).group(0).strip() for line in lines])):
+        for (index, data) in zip(list(range(len(lines))), await self._bert.predict([regex.match(PATTERN_CHARACTER_PHRASE_DETECTOR, line).group(0).strip() for line in lines])):
             self.payload_manifest_data["payload"][index]["emotion"] = data["label"]
 
         rvc_paths = {}
         for elem in merge_map:
-            out_path = str(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"{elem}.wav"))
+            out_path = str(self._repository.expand(self.payload_path, f"{elem}.wav"))
             channels = ''.join([f"[{idx}:0]" for idx in range(len(merge_map[elem]))])
-            inputs = f"{' -i '.join([character['path'] for character in merge_map[elem]])}"
-            os.system(f'ffmpeg -y -i {inputs} -filter_complex "{channels}concat=n={len(merge_map[elem])}:v=0:a=1[out]" -map "[out]" -acodec pcm_s16le -ar 48000 {out_path}')
+            inputs = [arg for character in merge_map[elem] for arg in ("-i", character["path"])]
+
+            await asyncio.to_thread(
+                subprocess.run,
+                [
+                    "ffmpeg", "-y", *inputs,
+                    "-filter_complex", f"{channels}concat=n={len(merge_map[elem])}:v=0:a=1[out]",
+                    "-map", "[out]",
+                    "-acodec", "pcm_s16le",
+                    "-ar", "48000",
+                    out_path,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+
             rvc_paths.update({elem: {"path": out_path, "transpose": merge_map[elem][0]["transpose"], "voice_model": merge_map[elem][0]["voice_model"]}})
 
         for (index, elem) in enumerate(rvc_paths):
             print(f'logs\\{rvc_paths[elem]["voice_model"]}\\{rvc_paths[elem]["voice_model"]}.pth')
-            DEPENDENCY_PROVIDER.provide_rvc().convert(model_name=rvc_paths[elem]["voice_model"],
-                                 pitch=rvc_paths[elem]["transpose"],
-                                 input_path=rvc_paths[elem]["path"],
-                                 output_path=str(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"merged_{elem}.wav")))
+            await self._rvc.convert(model_name=rvc_paths[elem]["voice_model"],
+                                    pitch=rvc_paths[elem]["transpose"],
+                                    input_path=rvc_paths[elem]["path"],
+                                    output_path=str(self._repository.expand(self.payload_path, f"merged_{elem}.wav")))
 
         for (index, elem) in enumerate(merge_map):
-            volume_adjustment = -round(pydub.AudioSegment.from_file(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f'merged_{elem}.wav')).max_dBFS, 1)
+            audio = await asyncio.to_thread(pydub.AudioSegment.from_file, self._repository.expand(self.payload_path, f'merged_{elem}.wav'))
+            volume_adjustment = -round(audio.max_dBFS, 1)
 
             offset = 0
             for wav_info in merge_map[elem]:
                 if wav_info["silence"]:
-                    DEPENDENCY_PROVIDER.provide_repository().copy(self.payload_path, "media/silence.wav")
-                    DEPENDENCY_PROVIDER.provide_repository().rename(self.payload_path, "silence.wav", f"phrase_{wav_info['index']}.wav")
+                    self._repository.copy(self.payload_path, "media/silence.wav")
+                    self._repository.rename(self.payload_path, "silence.wav", f"phrase_{wav_info['index']}.wav")
                 else:
-                    temp_ = str(DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"phrase_{wav_info['index']}.wav"))
-                    os.system(f'ffmpeg -y -ss {offset} -to {offset+wav_info["length"]} -i {DEPENDENCY_PROVIDER.provide_repository().expand(self.payload_path, f"merged_{elem}.wav")} -af "volume={volume_adjustment}dB" {temp_}')
+                    temp_ = str(self._repository.expand(self.payload_path, f"phrase_{wav_info['index']}.wav"))
+                    await asyncio.to_thread(
+                        subprocess.run,
+                        [
+                            "ffmpeg",
+                            "-y",
+                            "-ss", str(offset),
+                            "-to", str(offset + wav_info["length"]),
+                            "-i", str(self._repository.expand(self.payload_path, f"merged_{elem}.wav")),
+                            "-af", f"volume={volume_adjustment}dB",
+                            temp_,
+                        ],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL
+                    )
 
                 offset += wav_info['length']
 
         self.generate_manifest()
         self.cleanup()
 
-        DEPENDENCY_PROVIDER.provide_database().update_activity_status(self.activity_id, StatusType.READY)
+        await self._database.update_activity_status(self.activity_id, StatusType.READY)

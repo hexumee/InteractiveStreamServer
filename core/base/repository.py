@@ -7,6 +7,10 @@ class Repository(ABC):
         pass
 
     @abstractmethod
+    def initialize(self):
+        raise NotImplementedError
+
+    @abstractmethod
     def prepare(self, path: str) -> None:
         raise NotImplementedError
 

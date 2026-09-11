@@ -20,7 +20,7 @@ class Scraper:
 
     def launch(self) -> None:
         if self.driver is None:
-            self.driver = uc.Chrome(options=self.options, browser_executable_path=fr"C:\Program Files\Google\Chrome Beta\Application\chrome.exe")
+            self.driver = uc.Chrome(options=self.options)
 
     def destroy(self) -> None:
         if self.driver is not None:
