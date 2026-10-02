@@ -71,11 +71,11 @@ class PostgresDB:
                         },
                     )
 
-    async def restore_characters(self) -> list[DummyInfo]:
+    async def get_dummies(self) -> list[DummyInfo]:
         dummies = []
 
         async with self._connection.cursor() as cursor:
-            await cursor.execute(f'SELECT * FROM (SELECT * FROM public."Payloads" WHERE type = ' + "'NAMED_DUMMY'" + ' ORDER BY id DESC LIMIT 10) subquery ORDER BY id ASC')
+            await cursor.execute(f'SELECT * FROM (SELECT * FROM public."Payloads" WHERE type = %s AND preference != %s ORDER BY id DESC LIMIT 10) AS subquery ORDER BY id ASC', ("NAMED_DUMMY", "",))
             async for row in cursor:
                 dummies.append(DummyInfo(row['id'], row['user'], row['preference']))
 
