@@ -5,6 +5,7 @@ import random
 import pydub
 import regex
 import subprocess
+from edge_tts.constants import TRUSTED_CLIENT_TOKEN
 
 from core.base import Activity
 from core.types import ActivityVariantType, StatusType, ActivitySourceType, OverlayVariantType
@@ -29,6 +30,12 @@ class Chat(Activity):
         self._repository = DEPENDENCY_PROVIDER.provide_repository()
         self._bert = DEPENDENCY_PROVIDER.provide_bert()
         self._rvc = DEPENDENCY_PROVIDER.provide_rvc()
+
+        # Более стабильный API
+        edge_tts.communicate.WSS_URL = (
+            "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1"
+            f"?Ocp-Apim-Subscription-Key={TRUSTED_CLIENT_TOKEN}"
+        )
 
     def find_region_clues(self) -> str:
         character_regions = [character["region"] for character in self.topic_characters]
