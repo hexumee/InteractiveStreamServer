@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
-from core.providers import DEPENDENCY_PROVIDER
 from core.types import OverlayVariantType
 
 
@@ -31,7 +30,6 @@ def ctrlc_handler(sig, _):
         except Exception as e:
             print(e)
 
-    DEPENDENCY_PROVIDER.provide_scraper().destroy()
     sys.exit(0)
 
 
@@ -43,18 +41,18 @@ if __name__ == "__main__":
 
     print(f"Launched with overlay: {os.environ['OVERLAY_MODE']}")
 
-    if Path("output").exists():
-        os.unlink("output")
+    if Path("pinned").exists():
+        os.unlink("pinned")
 
     match OverlayVariantType(os.environ["OVERLAY_MODE"]):
         case OverlayVariantType.GENSHIN:
-            os.symlink("outputGI", "output", target_is_directory=True)
+            os.symlink("pinnedGI", "pinned", target_is_directory=True)
         case OverlayVariantType.STARRAIL:
-            os.symlink("outputHSR", "output", target_is_directory=True)
+            os.symlink("pinnedHSR", "pinned", target_is_directory=True)
 
     commands = [
-        [r".venv\Scripts\python", "-m", "uvicorn", "sio_server:SS_APP", "--host", "0.0.0.0", "--port", "5000"],
-        [r".venv\Scripts\python", "-m", "uvicorn", "server:APP", "--host", "0.0.0.0", "--port", "8000"],
+        [r".venv\Scripts\python", "./apps/socketio_server/app.py"],
+        [r".venv\Scripts\python", "./apps/restapi_server/app.py"],
         [r".venv\Scripts\python", "./apps/donatepay_listener/app.py"],
         [r".venv\Scripts\python", "./apps/archive_uploader/app.py"],
         [r".venv\Scripts\python", "./apps/discord_bot/app.py"],
