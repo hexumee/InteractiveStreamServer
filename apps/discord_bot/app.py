@@ -5,12 +5,10 @@ import os
 import threading
 import time
 import traceback
-import urllib
 import disnake
 import pytz
 import regex
 import requests
-import socketio
 import yt_dlp
 from datetime import datetime, timezone
 from disnake.ext import commands
@@ -21,6 +19,7 @@ from common.strings import *
 from views.mashup import MashupView
 from views.standup import StandupView
 
+from core.providers import DEPENDENCY_PROVIDER
 from core.types import ActivityVariantType, ActivitySourceType, ChoiceValueType, OverlayVariantType
 
 match OverlayVariantType(os.environ["OVERLAY_MODE"]):
@@ -30,11 +29,10 @@ match OverlayVariantType(os.environ["OVERLAY_MODE"]):
         from overlays.starrail import *
 
 
-# TODO: перевести на AsyncClient, так как disnake является async-oriented клиентом
-LOCAL_SOCKET_CLIENT = socketio.Client(engineio_logger=False, logger=False)
+bot = commands.Bot(command_prefix="/", intents=disnake.Intents.all(), strict_localization=True, test_guilds=[int(os.environ["DISCORD_GUILD_ID"])])
+bot.i18n.load(I18N_PATH)
 
-BOT = commands.Bot(command_prefix="/", intents=disnake.Intents.all(), strict_localization=True, test_guilds=[int(os.environ["DISCORD_GUILD_ID"])])
-BOT.i18n.load(I18N_PATH)
+sio = DEPENDENCY_PROVIDER.provide_sio()
 
 TOTAL_PAGES = math.ceil(len(CHARACTER_OPTIONS) / PAGE_SIZE)
 
@@ -47,25 +45,27 @@ supporters_channel: disnake.TextChannel
 quotes_channel: disnake.TextChannel
 
 
-@BOT.event
+@bot.event
 async def on_ready():
     global queue_channel, dialogues_channel, supporters_channel, quotes_channel, queue_message
 
+    await sio.connect(os.environ["SOCKETIO_SERVER_URL"], transports="websocket", headers={"identity": "discord_bot"})
+
     print("Discord bot is running!")
 
-    queue_channel = BOT.get_channel(QUEUE_CHANNEL_ID)
+    queue_channel = bot.get_channel(QUEUE_CHANNEL_ID)
     queue_message = await queue_channel.fetch_message(QUEUE_MESSAGE_ID)
 
-    quotes_channel = BOT.get_channel(QUOTES_CHANNEL_ID)
-    dialogues_channel = BOT.get_channel(DIALOGUES_CHANNEL_ID)
-    supporters_channel = BOT.get_channel(SUPPORTERS_CHANNEL_ID)
+    quotes_channel = bot.get_channel(QUOTES_CHANNEL_ID)
+    dialogues_channel = bot.get_channel(DIALOGUES_CHANNEL_ID)
+    supporters_channel = bot.get_channel(SUPPORTERS_CHANNEL_ID)
 
-    await BOT.change_presence(activity=disnake.Activity(name="Принимает темы", type=disnake.ActivityType.playing))
+    await bot.change_presence(activity=disnake.Activity(name="Принимает темы", type=disnake.ActivityType.playing))
 
 
 # TODO: generalize character_
 @commands.has_any_role(1162462099545526287, 1174333335628157032)
-@BOT.slash_command(name=disnake.Localized("quote", key="COMMAND_QUOTE_NAME"), description=disnake.Localized("Posts a quote", key="COMMAND_QUOTE_DESC"))
+@bot.slash_command(name=disnake.Localized("quote", key="COMMAND_QUOTE_NAME"), description=disnake.Localized("Posts a quote", key="COMMAND_QUOTE_DESC"))
 async def quote(inter: disnake.ApplicationCommandInteraction,
                 text=commands.Param(name=disnake.Localized("text", key="ARG_QUOTE_TEXT_NAME"),
                                     description=disnake.Localized("Quote text", key="ARG_QUOTE_TEXT_DESC")),
@@ -109,13 +109,13 @@ async def quote(inter: disnake.ApplicationCommandInteraction,
     return await inter.edit_original_message(INF_POST_READY)
 
 
-@BOT.slash_command(name=disnake.Localized("topic", key="COMMAND_TOPIC_NAME"), description=disnake.Localized("Adds a topic to the queue", key="COMMAND_TOPIC_DESC"))
+@bot.slash_command(name=disnake.Localized("topic", key="COMMAND_TOPIC_NAME"), description=disnake.Localized("Adds a topic to the queue", key="COMMAND_TOPIC_DESC"))
 async def offer_topic(inter: disnake.ApplicationCommandInteraction,
                       topic=commands.Param(name=disnake.Localized("topic", key="ARG_TOPIC_OFFER_NAME"), description=disnake.Localized("Your topic", key="ARG_TOPIC_OFFER_DESC"))
                      ):
     await inter.response.defer()
 
-    response_srv = requests.get(f"http://localhost:8000/check_timeout?user={inter.author.name}&payload_type={ActivityVariantType.TOPIC.value}").json()
+    response_srv = (await asyncio.to_thread(requests.get, f"http://localhost:8000/check_user_timeout?user={inter.author.name}&activity_type={ActivityVariantType.TOPIC.value}")).json()
     if response_srv["status"] == "HAS_COOLDOWN":
         return await inter.edit_original_message(INF_COOLDOWN % str(response_srv["time_left"]))
 
@@ -124,8 +124,18 @@ async def offer_topic(inter: disnake.ApplicationCommandInteraction,
     elif len(topic) > MAX_TOPIC_LENGTH:
         return await inter.edit_original_message(ERR_LONG_MESSAGE)
     else:
-        url = f"http://localhost:8000/add_payload?payload_type={ActivityVariantType.TOPIC.value}&payload_service={ActivitySourceType.DISCORD.value}&user={inter.author.name}&text={urllib.parse.quote_from_bytes(topic.encode('utf-8'))}&link=&preference=&voice_model="
-        response_srv = requests.get(url).json()
+        response_srv = requests.post(
+            "http://localhost:8000/add_activity",
+            json={
+                "activity_type": ActivityVariantType.TOPIC.value,
+                "activity_service": ActivitySourceType.DISCORD.value,
+                "user": inter.author.name,
+                "text": topic,
+                "link": "",
+                "preference": "",
+                "voice_model": "",
+            },
+        ).json()
 
         match response_srv["status"]:
             case "DELAYED":
@@ -134,13 +144,13 @@ async def offer_topic(inter: disnake.ApplicationCommandInteraction,
                 return await inter.edit_original_message(INF_OFFERED_TOPIC % str(response_srv["row_id"]))
 
 
-@BOT.slash_command(name=disnake.Localized("mashup", key="COMMAND_MASHUP_NAME"), description=disnake.Localized("Adds a mashup to the queue", key="COMMAND_MASHUP_DESC"))
+@bot.slash_command(name=disnake.Localized("mashup", key="COMMAND_MASHUP_NAME"), description=disnake.Localized("Adds a mashup to the queue", key="COMMAND_MASHUP_DESC"))
 async def offer_mashup(inter: disnake.ApplicationCommandInteraction,
                        link=commands.Param(name=disnake.Localized("link", key="ARG_LINK_MASHUP_NAME"), description=disnake.Localized("Link to YouTube video", key="ARG_LINK_MASHUP_DESC"))
                       ):
     await inter.response.defer()
 
-    response_srv = requests.get(f"http://localhost:8000/check_timeout?user={inter.author.name}&payload_type={ActivityVariantType.MASHUP.value}").json()
+    response_srv = (await asyncio.to_thread(requests.get, f"http://localhost:8000/check_user_timeout?user={inter.author.name}&activity_type={ActivityVariantType.MASHUP.value}")).json()
     if response_srv["status"] == "HAS_COOLDOWN":
         return await inter.edit_original_message(INF_COOLDOWN % str(response_srv["time_left"]))
 
@@ -196,7 +206,7 @@ async def offer_mashup(inter: disnake.ApplicationCommandInteraction,
         view.message = msg
 
 
-@BOT.slash_command(name=disnake.Localized("standup", key="COMMAND_STANDUP_NAME"), description=disnake.Localized("Adds a standup to the queue", key="COMMAND_STANDUP_DESC"))
+@bot.slash_command(name=disnake.Localized("standup", key="COMMAND_STANDUP_NAME"), description=disnake.Localized("Adds a standup to the queue", key="COMMAND_STANDUP_DESC"))
 async def offer_standup(inter: disnake.ApplicationCommandInteraction,
                         topic=commands.Param(name=disnake.Localized("topic", key="ARG_STANDUP_OFFER_NAME"), description=disnake.Localized("Standup topic", key="ARG_STANDUP_OFFER_DESC")),
                         use_explicit_character: int = commands.Param(name=disnake.Localized("use_explicit_character", key="ARG_STANDUP_EXPLICIT_NAME"),
@@ -208,7 +218,7 @@ async def offer_standup(inter: disnake.ApplicationCommandInteraction,
                   ):
     await inter.response.defer()
 
-    response_srv = requests.get(f"http://localhost:8000/check_timeout?user={inter.author.name}&payload_type={ActivityVariantType.STANDUP.value}").json()
+    response_srv = (await asyncio.to_thread(requests.get, f"http://localhost:8000/check_user_timeout?user={inter.author.name}&activity_type={ActivityVariantType.STANDUP.value}")).json()
     if response_srv["status"] == "HAS_COOLDOWN":
         return await inter.edit_original_message(INF_COOLDOWN % str(response_srv["time_left"]))
 
@@ -225,8 +235,18 @@ async def offer_standup(inter: disnake.ApplicationCommandInteraction,
 
         view.message = msg
     else:
-        url = f"http://localhost:8000/add_payload?payload_type={ActivityVariantType.STANDUP.value}&payload_service={ActivitySourceType.DISCORD.value}&user={inter.author.name}&text={urllib.parse.quote_from_bytes(topic.encode('utf-8'))}&link=&preference=&voice_model="
-        response_srv = requests.get(url).json()
+        response_srv = requests.post(
+            "http://localhost:8000/add_activity",
+            json={
+                "activity_type": ActivityVariantType.STANDUP.value,
+                "activity_service": ActivitySourceType.DISCORD.value,
+                "user": inter.author.name,
+                "text": topic,
+                "link": "",
+                "preference": "",
+                "voice_model": "",
+            },
+        ).json()
 
         match response_srv["status"]:
             case "DELAYED":
@@ -235,13 +255,13 @@ async def offer_standup(inter: disnake.ApplicationCommandInteraction,
                 return await inter.edit_original_message(INF_OFFERED_STANDUP % str(response_srv["row_id"]))
 
 
-@BOT.slash_command(name=disnake.Localized("chat", key="COMMAND_CHAT_NAME"), description=disnake.Localized("Adds a chat (only characters from topic) to the queue", key="COMMAND_CHAT_DESC"))
+@bot.slash_command(name=disnake.Localized("chat", key="COMMAND_CHAT_NAME"), description=disnake.Localized("Adds a chat (only characters from topic) to the queue", key="COMMAND_CHAT_DESC"))
 async def offer_chat(inter: disnake.ApplicationCommandInteraction,
                      topic=commands.Param(name=disnake.Localized("topic", key="ARG_CHAT_OFFER_NAME"), description=disnake.Localized("Your topic", key="ARG_CHAT_OFFER_DESC"))
                      ):
     await inter.response.defer()
 
-    response_srv = requests.get(f"http://localhost:8000/check_timeout?user={inter.author.name}&payload_type={ActivityVariantType.CHAT.value}").json()
+    response_srv = (await asyncio.to_thread(requests.get, f"http://localhost:8000/check_user_timeout?user={inter.author.name}&activity_type={ActivityVariantType.CHAT.value}")).json()
     if response_srv["status"] == "HAS_COOLDOWN":
         return await inter.edit_original_message(INF_COOLDOWN % str(response_srv["time_left"]))
 
@@ -254,8 +274,18 @@ async def offer_chat(inter: disnake.ApplicationCommandInteraction,
     elif len(compressed_detection) < 2:
         return await inter.edit_original_message(ERR_NEEDED_TWO_AT_LEAST % str(len(compressed_detection)))
     else:
-        url = f"http://localhost:8000/add_payload?payload_type={ActivityVariantType.CHAT.value}&payload_service={ActivitySourceType.DISCORD.value}&user={inter.author.name}&text={urllib.parse.quote_from_bytes(topic.encode('utf-8'))}&link=&preference=&voice_model="
-        response_srv = requests.get(url).json()
+        response_srv = requests.post(
+            "http://localhost:8000/add_activity",
+            json={
+                "activity_type": ActivityVariantType.CHAT.value,
+                "activity_service": ActivitySourceType.DISCORD.value,
+                "user": inter.author.name,
+                "text": topic,
+                "link": "",
+                "preference": "",
+                "voice_model": "",
+            },
+        ).json()
 
         match response_srv["status"]:
             case "DELAYED":
@@ -345,10 +375,10 @@ def request_queue() -> None:
     while True:
         time.sleep(10)
 
-        if len(BOT.guilds) == 0:
+        if len(bot.guilds) == 0:
             continue
 
-        queue_json = requests.get("http://localhost:8000/request_queue").json()
+        queue_json = requests.get("http://localhost:8000/get_queue_info").json()
 
         contents_ready = "Готовые:\n" + '\n'.join(queue_json["ready"])
         contents_in_progress = "Генерируются:\n" + '\n'.join(queue_json["in_progress"])
@@ -356,17 +386,17 @@ def request_queue() -> None:
         contents = f"{contents_ready}\n\n{contents_in_progress}\n\n{contents_pending}\n\n"
         print(f"\nОчередь:\n{contents}\n")
 
-        asyncio.run_coroutine_threadsafe(update_queue(queue_json), BOT.loop)
+        asyncio.run_coroutine_threadsafe(update_queue(queue_json), bot.loop)
 
 
-@LOCAL_SOCKET_CLIENT.on("bot_send_ping_message")
-def bot_send_ping_message(data):
+@sio.on("send_ping_message")
+async def bot_send_ping_message(data):
     global pinger_message_id
 
     ping_message = ""
 
     if data["source"] == ActivitySourceType.DISCORD.value:
-        member = disnake.utils.find(lambda m: m.name == data['from'], BOT.guilds[0].members)
+        member = disnake.utils.find(lambda m: m.name == data['from'], bot.guilds[0].members)
 
         if member is not None:
             ping_message = PING_ON_AIR_DISCORD % member.mention
@@ -375,40 +405,40 @@ def bot_send_ping_message(data):
     elif data["source"] == ActivitySourceType.TELEGRAM.value:
         ping_message = PING_ON_AIR_DEFAULT % data['from']
 
-    sent_message = asyncio.run_coroutine_threadsafe(queue_channel.send(ping_message), BOT.loop).result()
+    sent_message = await queue_channel.send(ping_message)
     pinger_message_id = sent_message.id
 
 
-@LOCAL_SOCKET_CLIENT.on("bot_delete_ping_message")
-def bot_delete_ping_message():
-    prev_message = asyncio.run_coroutine_threadsafe(queue_channel.fetch_message(pinger_message_id), BOT.loop).result()
-    asyncio.run_coroutine_threadsafe(prev_message.delete(), BOT.loop).result()
+@sio.on("delete_ping_message")
+async def bot_delete_ping_message():
+    global pinger_message_id
+
+    prev_message = await queue_channel.fetch_message(pinger_message_id)
+    await prev_message.delete()
 
 
-@LOCAL_SOCKET_CLIENT.on("bot_notify_dialogue")
-def bot_notify_dialogue(data):
+@sio.on("log_scenario")
+async def bot_notify_dialogue(data):
     text = f'Сгенерирован объект #{data["row_id"]} из {data["source"]}:\n```{data["message"]}```'
 
     if len(text) > 2000:
         buffer = StringIO(text)
         f = disnake.File(buffer, filename=f"{data['source']}_{data['row_id']}.txt")
-        asyncio.run_coroutine_threadsafe(dialogues_channel.send(file=f), BOT.loop).result()
+        await dialogues_channel.send(file=f)
     else:
-        asyncio.run_coroutine_threadsafe(dialogues_channel.send(text), BOT.loop).result()
+        await dialogues_channel.send(text)
 
 
-@LOCAL_SOCKET_CLIENT.on("bot_notify_support")
-def bot_notify_support(data):
-    asyncio.run_coroutine_threadsafe(supporters_channel.send(f'Пришел донат #{data["row_id"]} типа {data["pl_type"]} от **{data["who"]}**'), BOT.loop).result()
+@sio.on("log_donation")
+async def bot_notify_support(data):
+    await supporters_channel.send(f'Пришел донат #{data["row_id"]} типа {data["activity_type"]} от **{data["from"]}**')
 
 
-@LOCAL_SOCKET_CLIENT.on("bot_notify_mashup")
-def bot_notify_mashup(data):
-    asyncio.run_coroutine_threadsafe(dialogues_channel.send(f'Пришел мэшап #{data["row_id"]} из {data["source"]}\n{data["link"]}'), BOT.loop).result()
+@sio.on("log_mashup")
+async def bot_notify_mashup(data):
+    await dialogues_channel.send(f'Пришел мэшап #{data["row_id"]} из {data["source"]}\n{data["link"]}')
 
 
 if __name__ == "__main__":
-    LOCAL_SOCKET_CLIENT.connect("http://127.0.0.1:5000", transports="websocket")
     threading.Thread(target=request_queue).start()
-
-    BOT.run(DISCORD_BOT_TOKEN)
+    bot.run(DISCORD_BOT_TOKEN)

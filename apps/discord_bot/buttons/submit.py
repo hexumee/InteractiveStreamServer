@@ -1,6 +1,5 @@
 import disnake
 import requests
-import urllib
 
 from common.strings import *
 from core.types import EmbedViewType, ActivityVariantType, ActivitySourceType
@@ -23,8 +22,18 @@ class SubmitButton(disnake.ui.Button):
 
             voice_model = "EN" if self.view.voice_model == "Английская" else ""
 
-            url = f"http://localhost:8000/add_payload?payload_type={ActivityVariantType.MASHUP.value}&payload_service={ActivitySourceType.DISCORD.value}&user={inter.author.name}&text=&link={urllib.parse.quote_from_bytes(self.view.link.encode('utf-8'))}&preference={self.view.character}&voice_model={voice_model}"
-            response_srv = requests.get(url).json()
+            response_srv = requests.post(
+                "http://localhost:8000/add_activity",
+                json={
+                    "activity_type": ActivityVariantType.MASHUP.value,
+                    "activity_service": ActivitySourceType.DISCORD.value,
+                    "user": inter.author.name,
+                    "text": "",
+                    "link": self.view.link,
+                    "preference": self.view.character,
+                    "voice_model": voice_model,
+                },
+            ).json()
 
             match response_srv["status"]:
                 case "DELAYED":
@@ -35,8 +44,18 @@ class SubmitButton(disnake.ui.Button):
             if not self.view.character:
                 return await inter.response.send_message("Сначала выберите персонажа.", ephemeral=True)
 
-            url = f"http://localhost:8000/add_payload?payload_type={ActivityVariantType.STANDUP.value}&payload_service={ActivitySourceType.DISCORD.value}&user={inter.author.name}&text={urllib.parse.quote_from_bytes(self.view.text.encode('utf-8'))}&link=&preference={self.view.character}&voice_model="
-            response_srv = requests.get(url).json()
+            response_srv = requests.post(
+                "http://localhost:8000/add_activity",
+                json={
+                    "activity_type": ActivityVariantType.STANDUP.value,
+                    "activity_service": ActivitySourceType.DISCORD.value,
+                    "user": inter.author.name,
+                    "text": self.view.text,
+                    "link": "",
+                    "preference": self.view.character,
+                    "voice_model": "",
+                },
+            ).json()
 
             match response_srv["status"]:
                 case "DELAYED":

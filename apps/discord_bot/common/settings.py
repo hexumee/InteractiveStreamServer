@@ -8,4 +8,4 @@ MAX_TOPIC_LENGTH = 360
 PAGE_SIZE = 25
 
 # regexp для валидации текста
-VALID_CHARACTERS_MATCHER = r'[A-Za-zА-Яа-яËЁёë0-9,.?!~`@\"\'#№$;:%^:&*()_\-=+\\\/\[\]{}<>«»“”–—‒… ]+'
+VALID_CHARACTERS_MATCHER = r'[A-Za-zА-Яа-яËЁёë0-9,.?!~’`@\"\'#№$;:%^:&*()_\-=+\\\/\[\]{}<>«»“”–—‒… ]+'
