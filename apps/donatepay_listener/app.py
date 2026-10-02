@@ -7,13 +7,12 @@ import regex
 import requests
 import socketio
 import websockets
-from dotenv import load_dotenv
 
-from core.types import OverlayVariantType, ActivitySourceType, CentrifugeEventType, DonationInfo
+from core.types import ActivityVariantType, ActivitySourceType, CentrifugeEventType, DonationInfo, OverlayVariantType
 from common.settings import *
 
 
-LOCAL_SOCKET_CLIENT = socketio.Client()
+sio = socketio.AsyncClient()
 
 
 class DonatePayClient:
@@ -137,6 +136,8 @@ class DonatePayClient:
 
 
 async def main():
+    await sio.connect("http://127.0.0.1:5000", transports="websocket", headers={"identity": "donatepay_listener"})
+
     client = DonatePayClient(access_token=os.environ["DONATEPAY_TOKEN"], user_id=int(os.environ["DONATEPAY_USER_ID"]))
     print("Listening for DonatePay events!")
 
@@ -156,17 +157,27 @@ async def main():
             preference = CHARACTER_NAME_MATCHER[characters_from_topic[0]]["actor"]
 
         print(donation)
-        requests.get(f"http://localhost:8000/add_payload?payload_type=NAMED_DUMMY&payload_service={ActivitySourceType.DONATEPAY.value}&user={donation.user}&text=&link=&preference={preference.strip()}&voice_model=")
-        LOCAL_SOCKET_CLIENT.emit("show_overlay_message", {"message": f"{'❤️ ' if donation.without_fee else ''}{donation.user}, спасибо за поддержку!", "being_repeated": False, "is_pinned": False})
+        await asyncio.to_thread(requests.post,
+            "http://localhost:8000/add_activity",
+            json={
+                "activity_type": ActivityVariantType.NAMED_DUMMY.value,
+                "activity_service": ActivitySourceType.DONATEPAY.value,
+                "user": donation.user,
+                "text": "",
+                "link": "",
+                "preference": preference.strip() if "!nodummy" not in donation.comment else "",
+                "voice_model": "",
+            },
+        )
+
+        await sio.emit("show_overlay_message", {"message": f"{'❤️ ' if donation.without_fee else ''}{donation.user}, спасибо за поддержку!", "being_repeated": False, "is_pinned": False})
 
 
 if __name__ == "__main__":
-    load_dotenv()
     match OverlayVariantType(os.environ["OVERLAY_MODE"]):
         case OverlayVariantType.GENSHIN:
             from overlays.genshin import *
         case OverlayVariantType.STARRAIL:
             from overlays.starrail import *
 
-    LOCAL_SOCKET_CLIENT.connect("http://127.0.0.1:5000", transports="websocket")
     asyncio.run(main())
