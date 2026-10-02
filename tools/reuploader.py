@@ -1,8 +1,8 @@
+import asyncio
 import json
 import os
 import time
 import traceback
-from queue import Queue, Empty
 
 from dotenv import load_dotenv
 from ffmpeg import FFmpeg
@@ -16,8 +16,7 @@ from core.types import ActivityVariantType, OverlayVariantType
 from tools.fast_telethon import upload_file
 
 
-VIDEO_QUEUE = Queue()
-UPLOADER_CLIENT = None
+video_queue = asyncio.Queue()
 
 
 def progress_tracker(current, total) -> None:
@@ -44,19 +43,14 @@ def get_thumbnail(path: str) -> str:
     return repository.expand(os.curdir, thumbnail_name)
 
 
-async def do_upload(video_path, caption_text, thumbnail_path, duration):
-    attrs = DocumentAttributeVideo(round_message=False, supports_streaming=True, duration=duration, w=1920, h=1080)
+async def process_upload(client, task_data):
+    video_path = task_data["video_path"]
+    manifest_path = task_data["manifest_path"]
 
-    with open(video_path, 'rb') as f:
-        input_file = await upload_file(UPLOADER_CLIENT, f, progress_callback=progress_tracker, file_name=os.path.basename(video_path))
-        await UPLOADER_CLIENT.send_file(os.environ["UPLOADER_APP_CHANNEL_ENTITY"], file=input_file, caption=caption_text, thumb=thumbnail_path, attributes=[attrs])
-
-
-def upload(video_path: str, json_path: str):
-    with open(json_path, encoding="utf-8") as f:
+    with open(manifest_path, encoding="utf-8") as f:
         payload_info = json.load(f)
 
-    payload_id = os.path.dirname(json_path).split(os.sep)[-1]
+    payload_id = os.path.dirname(manifest_path).split(os.sep)[-1]
     payload_creator = payload_info["from"]
     payload_type = None
     payload_extension = None
@@ -76,8 +70,9 @@ def upload(video_path: str, json_path: str):
             payload_extension = payload_info["topic"]
 
     caption_text = f"{payload_type} #{payload_id} от **{payload_creator}**:\n{payload_extension}"
-    thumbnail_path = get_thumbnail(video_path)
-    duration = get_length(video_path)
+    thumbnail_path = await asyncio.to_thread(get_thumbnail, video_path)
+    duration = await asyncio.to_thread(get_length, video_path)
+    attrs = DocumentAttributeVideo(round_message=False, supports_streaming=True, duration=duration, w=1920, h=1080)
 
     match OverlayVariantType(os.environ["OVERLAY_MODE"]):
         case OverlayVariantType.GENSHIN:
@@ -90,22 +85,21 @@ def upload(video_path: str, json_path: str):
     try:
         while True:
             try:
-                UPLOADER_CLIENT.loop.run_until_complete(do_upload(video_path, caption_text, thumbnail_path, duration))
+                with open(video_path, 'rb') as f:
+                    input_file = await upload_file(client, f, progress_callback=progress_tracker, file_name=os.path.basename(video_path))
+                    await client.send_file(os.environ["UPLOADER_APP_CHANNEL_ENTITY"], file=input_file, caption=caption_text, thumb=thumbnail_path, attributes=[attrs])
+
+                repository.delete("OBS Recordings", os.path.basename(video_path))
                 break
             except FloodWaitError as e:
-                time.sleep(e.seconds)
+                await asyncio.sleep(e.seconds)
     finally:
         repository.delete(os.curdir, thumbnail_path)
-        repository.delete("OBS Recordings", os.path.basename(video_path))
-        pass
 
 
-if __name__ == "__main__":
-    load_dotenv()
-    repository = DEPENDENCY_PROVIDER.provide_repository()
-
-    UPLOADER_CLIENT = TelegramClient("uploader", api_id=int(os.environ["UPLOADER_APP_ID"]), api_hash=os.environ["UPLOADER_APP_TOKEN"])
-    UPLOADER_CLIENT.start()
+async def main():
+    client = TelegramClient("uploader", api_id=int(os.environ["UPLOADER_APP_ID"]), api_hash=os.environ["UPLOADER_APP_TOKEN"])
+    await client.start()
 
     recordings = repository.list("OBS Recordings")
     for file in recordings:
@@ -113,21 +107,27 @@ if __name__ == "__main__":
             continue
 
         if repository.exists(fr"output\Telegram\{file.split(' _ ')[1]}\{file.split(' _ ')[0]}", "manifest.json"):
-            VIDEO_QUEUE.put({"video_path": repository.expand("OBS Recordings", file),
-                             "manifest_path": repository.provide(fr"output\Telegram\{file.split(' _ ')[1]}\{file.split(' _ ')[0]}\manifest.json")})
+            await video_queue.put({"video_path": repository.expand("OBS Recordings", file),
+                                   "manifest_path": repository.provide(fr"output\Telegram\{file.split(' _ ')[1]}\{file.split(' _ ')[0]}\manifest.json")})
         elif repository.exists(fr"output\Discord\{file.split(' _ ')[1]}\{file.split(' _ ')[0]}", "manifest.json"):
-            VIDEO_QUEUE.put({"video_path": repository.expand("OBS Recordings", file),
-                             "manifest_path": repository.provide(fr"output\Discord\{file.split(' _ ')[1]}\{file.split(' _ ')[0]}\manifest.json")})
+            await video_queue.put({"video_path": repository.expand("OBS Recordings", file),
+                                   "manifest_path": repository.provide(fr"output\Discord\{file.split(' _ ')[1]}\{file.split(' _ ')[0]}\manifest.json")})
 
     while True:
         try:
-            task_data = VIDEO_QUEUE.get_nowait()
-        except Empty:
+            task_data = video_queue.get_nowait()
+        except asyncio.QueueEmpty:
             break
 
         try:
-            upload(task_data["video_path"], task_data["manifest_path"])
+            await process_upload(client, task_data)
         except Exception:
             print(traceback.format_exc())
         finally:
-            VIDEO_QUEUE.task_done()
+            video_queue.task_done()
+
+if __name__ == "__main__":
+    load_dotenv()
+    repository = DEPENDENCY_PROVIDER.provide_repository()
+
+    asyncio.run(main())

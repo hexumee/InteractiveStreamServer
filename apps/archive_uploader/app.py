@@ -5,7 +5,6 @@ import time
 import socketio
 import traceback
 
-from dotenv import load_dotenv
 from ffmpeg import FFmpeg
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError
@@ -19,14 +18,16 @@ from core.types import ActivityVariantType, OverlayVariantType
 from tools.fast_telethon import upload_file
 
 
-LOCAL_SOCKET_CLIENT = socketio.AsyncClient()
-VIDEO_QUEUE = asyncio.Queue()
+sio = socketio.AsyncClient()
+video_queue = asyncio.Queue()
+
+repository = DEPENDENCY_PROVIDER.provide_repository()
 
 
-@LOCAL_SOCKET_CLIENT.on("add_to_uploader_queue")
+@sio.on("add_to_uploader_queue")
 async def add_to_uploader_queue(data):
     print(f"Received task to upload {data['video_path']}")
-    await VIDEO_QUEUE.put(data)
+    await video_queue.put(data)
 
 
 def progress_tracker(current, total) -> None:
@@ -48,9 +49,9 @@ def get_thumbnail(path: str) -> str:
     thumbnail = ffmpeg_command.execute()
 
     thumbnail_name = f"cover_{int(time.time())}.jpg"
-    DEPENDENCY_PROVIDER.provide_repository().write(os.curdir, thumbnail_name, thumbnail)
+    repository.write(os.curdir, thumbnail_name, thumbnail)
 
-    return DEPENDENCY_PROVIDER.provide_repository().expand(os.curdir, thumbnail_name)
+    return repository.expand(os.curdir, thumbnail_name)
 
 
 async def process_upload(client, task_data):
@@ -99,13 +100,12 @@ async def process_upload(client, task_data):
                     input_file = await upload_file(client, f, progress_callback=progress_tracker, file_name=os.path.basename(video_path))
                     await client.send_file(os.environ["UPLOADER_APP_CHANNEL_ENTITY"], file=input_file, caption=caption_text, thumb=thumbnail_path, attributes=[attrs])
 
+                repository.delete("OBS Recordings", os.path.basename(video_path))
                 break
             except FloodWaitError as e:
                 await asyncio.sleep(e.seconds)
     finally:
-        DEPENDENCY_PROVIDER.provide_repository().delete(os.curdir, thumbnail_path)
-        DEPENDENCY_PROVIDER.provide_repository().delete("OBS Recordings", os.path.basename(video_path))
-        pass
+        repository.delete(os.curdir, thumbnail_path)
 
 
 async def worker():
@@ -116,27 +116,25 @@ async def worker():
 
     try:
         while True:
-            task_data = await VIDEO_QUEUE.get()
+            task_data = await video_queue.get()
 
             try:
                 await process_upload(client, task_data)
             except Exception:
                 print(traceback.format_exc())
             finally:
-                VIDEO_QUEUE.task_done()
+                video_queue.task_done()
     finally:
         await client.disconnect()
 
 
 async def main():
-    load_dotenv()
-
-    await LOCAL_SOCKET_CLIENT.connect("http://127.0.0.1:5000", transports=["websocket"])
+    await sio.connect("http://127.0.0.1:5000", transports=["websocket"], headers={"identity": "archive_uploader"})
 
     try:
-        await asyncio.gather(worker(), LOCAL_SOCKET_CLIENT.wait())
+        await asyncio.gather(worker(), sio.wait())
     finally:
-        await LOCAL_SOCKET_CLIENT.disconnect()
+        await sio.disconnect()
 
 
 if __name__ == "__main__":
