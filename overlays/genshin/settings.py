@@ -10,9 +10,6 @@ DISCORD_BOT_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 # Токен для Telegram-бота
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 
-# Путь к файлам локализации Discord-бота
-I18N_PATH = r"./overlays/genshin/locale"
-
 # Идентификаторы для артефактов Discord
 QUEUE_CHANNEL_ID = 1182060688227696782
 DIALOGUES_CHANNEL_ID = 1195830064999309454
