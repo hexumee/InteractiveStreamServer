@@ -25,6 +25,7 @@ Profile/
 .env
 uploader.session
 uploader.session-journal
+bin/
 
 # Production data
 output
