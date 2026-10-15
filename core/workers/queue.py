@@ -179,15 +179,8 @@ class QueueWorker:
                 payload_obj = Chat(row_id, payload_service, payload_type, additional_info={"from": user, "topic": text})
 
             if not payload_obj.has_cached_response():
-                if row_id not in self._fails_counter:
-                    # response = self._scraper.get_response(payload_obj.generate_prompt(True), provider="openai")
-                    response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(False), provider="gemini")
-                elif row_id in self._fails_counter and self._fails_counter[row_id] == 1:
-                    # response = self._scraper.get_response(payload_obj.generate_prompt(True), provider="openai")
-                    response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(False), provider="gemini")
-                else:
-                    # response = self._llm.make_prompt_gpt(payload_obj.generate_prompt(True))
-                    response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(False), provider="gemini")
+                # response = await asyncio.to_thread(self._llm.make_prompt_gpt, payload_obj.generate_prompt(True))
+                response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(False), provider="openai")
 
                 await self._client.emit("log_scenario", {"row_id": row_id, "source": payload_service.value, "message": response.replace("\n\n", "\n")})
                 payload_obj.set_cached_response(response)
