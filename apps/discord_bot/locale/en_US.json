@@ -1,0 +1,31 @@
+{
+    "COMMAND_TOPIC_NAME": "topic",
+    "COMMAND_TOPIC_DESC": "Adds a topic to the queue",
+    "ARG_TOPIC_OFFER_NAME": "topic",
+    "ARG_TOPIC_OFFER_DESC": "Your topic",
+
+    "COMMAND_MASHUP_NAME": "mashup",
+    "COMMAND_MASHUP_DESC": "Adds a mashup to the queue",
+    "ARG_LINK_MASHUP_NAME": "link",
+    "ARG_LINK_MASHUP_DESC": "Link to the YouTube video",
+
+    "COMMAND_STANDUP_NAME": "standup",
+    "COMMAND_STANDUP_DESC": "Adds a standup to the queue",
+    "ARG_STANDUP_OFFER_NAME": "topic",
+    "ARG_STANDUP_OFFER_DESC": "Standup topic",
+    "ARG_STANDUP_EXPLICIT_NAME": "use_explicit_character",
+    "ARG_STANDUP_EXPLICIT_DESC": "Want to use an explicit character?",
+
+    "COMMAND_CHAT_NAME": "chat",
+    "COMMAND_CHAT_DESC": "Adds a chat (only characters from topic) to the queue",
+    "ARG_CHAT_OFFER_NAME": "topic",
+    "ARG_CHAT_OFFER_DESC": "Your topic",
+
+    "CHOICE_YES": "Yes",
+    "CHOICE_NO": "No",
+
+    "COMMAND_QUOTE_NAME": "quote",
+    "COMMAND_QUOTE_DESC": "Posts a quote",
+    "ARG_QUOTE_TEXT_NAME": "text",
+    "ARG_QUOTE_TEXT_DESC": "Quote text"
+}

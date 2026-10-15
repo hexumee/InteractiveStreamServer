@@ -18,6 +18,7 @@ from common.settings import *
 from common.strings import *
 from views.mashup import MashupView
 from views.standup import StandupView
+from views.quote import QuoteView
 
 from core.providers import DEPENDENCY_PROVIDER
 from core.types import ActivityVariantType, ActivitySourceType, ChoiceValueType, OverlayVariantType
@@ -63,50 +64,22 @@ async def on_ready():
     await bot.change_presence(activity=disnake.Activity(name="Принимает темы", type=disnake.ActivityType.playing))
 
 
-# TODO: generalize character_
-@commands.has_any_role(1162462099545526287, 1174333335628157032)
 @bot.slash_command(name=disnake.Localized("quote", key="COMMAND_QUOTE_NAME"), description=disnake.Localized("Posts a quote", key="COMMAND_QUOTE_DESC"))
 async def quote(inter: disnake.ApplicationCommandInteraction,
                 text=commands.Param(name=disnake.Localized("text", key="ARG_QUOTE_TEXT_NAME"),
                                     description=disnake.Localized("Quote text", key="ARG_QUOTE_TEXT_DESC")),
-                character_a=commands.Param(default="", name=disnake.Localized("character_a", key="ARG_QUOTE_CHARACTER_NAME_A"),
-                                           description=disnake.Localized("Preferred character (page 1)", key="ARG_QUOTE_CHARACTER_DESC_A"),
-                                           choices=CHARACTER_OPTIONS[:25]),
-                character_b=commands.Param(default="", name=disnake.Localized("character_b", key="ARG_QUOTE_CHARACTER_NAME_B"),
-                                           description=disnake.Localized("Preferred character (page 2)", key="ARG_QUOTE_CHARACTER_DESC_B"),
-                                           choices=CHARACTER_OPTIONS[25:50]),
-                character_c=commands.Param(default="", name=disnake.Localized("character_c", key="ARG_QUOTE_CHARACTER_NAME_C"),
-                                           description=disnake.Localized("Preferred character (page 3)", key="ARG_QUOTE_CHARACTER_DESC_C"),
-                                           choices=CHARACTER_OPTIONS[50:75]),
-                character_d=commands.Param(default="", name=disnake.Localized("character_d", key="ARG_QUOTE_CHARACTER_NAME_D"),
-                                           description=disnake.Localized("Preferred character (page 4)", key="ARG_QUOTE_CHARACTER_DESC_D"),
-                                           choices=CHARACTER_OPTIONS[75:100]),
-                character_e=commands.Param(default="", name=disnake.Localized("character_e", key="ARG_QUOTE_CHARACTER_NAME_E"),
-                                           description=disnake.Localized("Preferred character (page 5)", key="ARG_QUOTE_CHARACTER_DESC_E"),
-                                           choices=CHARACTER_OPTIONS[100:125]),
-                character_f=commands.Param(default="", name=disnake.Localized("character_f", key="ARG_QUOTE_CHARACTER_NAME_F"),
-                                           description=disnake.Localized("Preferred character (page 6)", key="ARG_QUOTE_CHARACTER_DESC_F"),
-                                           choices=CHARACTER_OPTIONS[125:])
-                ):
+               ):
     await inter.response.defer()
 
-    character = None
-    if character_a != "":
-        character = character_a
-    elif character_b != "":
-        character = character_b
-    elif character_c != "":
-        character = character_c
-    elif character_d != "":
-        character = character_d
-    elif character_e != "":
-        character = character_e
-    elif character_f != "":
-        character = character_f
+    view = QuoteView(owner_id=inter.author.id, text=text, total_pages=TOTAL_PAGES, all_options=CHARACTER_OPTIONS)
 
-    await quotes_channel.send(f"{text}\n(c) {character}")
+    await inter.edit_original_message(embed=view.build_embed(), view=view)
+    view.message = await inter.original_message()
 
-    return await inter.edit_original_message(INF_POST_READY)
+    await view.wait()
+
+    if view.submitted:
+        await quotes_channel.send(f"{text}\n(c) {CHARACTER_NAME_MATCHER[view.character]['name']}")
 
 
 @bot.slash_command(name=disnake.Localized("topic", key="COMMAND_TOPIC_NAME"), description=disnake.Localized("Adds a topic to the queue", key="COMMAND_TOPIC_DESC"))
@@ -215,7 +188,7 @@ async def offer_standup(inter: disnake.ApplicationCommandInteraction,
                                                                          disnake.OptionChoice(disnake.Localized("Yes", key="CHOICE_YES"), ChoiceValueType.YES),
                                                                          disnake.OptionChoice(disnake.Localized("No", key="CHOICE_NO"), ChoiceValueType.NO)
                                                                      ]),
-                  ):
+                       ):
     await inter.response.defer()
 
     response_srv = (await asyncio.to_thread(requests.get, f"http://localhost:8000/check_user_timeout?user={inter.author.name}&activity_type={ActivityVariantType.STANDUP.value}")).json()
@@ -258,7 +231,7 @@ async def offer_standup(inter: disnake.ApplicationCommandInteraction,
 @bot.slash_command(name=disnake.Localized("chat", key="COMMAND_CHAT_NAME"), description=disnake.Localized("Adds a chat (only characters from topic) to the queue", key="COMMAND_CHAT_DESC"))
 async def offer_chat(inter: disnake.ApplicationCommandInteraction,
                      topic=commands.Param(name=disnake.Localized("topic", key="ARG_CHAT_OFFER_NAME"), description=disnake.Localized("Your topic", key="ARG_CHAT_OFFER_DESC"))
-                     ):
+                    ):
     await inter.response.defer()
 
     response_srv = (await asyncio.to_thread(requests.get, f"http://localhost:8000/check_user_timeout?user={inter.author.name}&activity_type={ActivityVariantType.CHAT.value}")).json()
@@ -336,6 +309,9 @@ async def update_queue(data: dict):
             eta += 4
         elif contents_pending[i].startswith("Беседа"):
             eta += 4
+
+    if len(contents_ready) > MAX_VISIBLE_QUEUE_SIZE:
+        contents_ready = contents_ready[:MAX_VISIBLE_QUEUE_SIZE] + [f"И еще {len(contents_ready) - MAX_VISIBLE_QUEUE_SIZE} задач(и)"]
 
     if len(contents_pending) > MAX_VISIBLE_QUEUE_SIZE:
         contents_pending = contents_pending[:MAX_VISIBLE_QUEUE_SIZE] + [f"И еще осталось {len(contents_pending) - MAX_VISIBLE_QUEUE_SIZE} задач(и)"]

@@ -62,3 +62,11 @@ class SubmitButton(disnake.ui.Button):
                     return await self.view.finish(inter, INF_DELAYED_STANDUP % str(response_srv["row_id"]))
                 case "ACCEPTED":
                     return await self.view.finish(inter, INF_OFFERED_STANDUP % str(response_srv["row_id"]))
+        elif self.view.embed_type == EmbedViewType.QUOTE:
+            if not self.view.character:
+                return await inter.response.send_message("Сначала выберите персонажа.", ephemeral=True)
+
+            await self.view.finish(inter, INF_POST_READY)
+
+            self.view.submitted = True
+            self.view.stop()

@@ -32,6 +32,7 @@ class StatusType(Enum):
 class EmbedViewType(Enum):
     MASHUP = "MASHUP"
     STANDUP = "STANDUP"
+    QUOTE = "QUOTE"
 
 
 class ChoiceValueType(int, Enum):

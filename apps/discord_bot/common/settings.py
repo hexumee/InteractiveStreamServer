@@ -9,3 +9,6 @@ PAGE_SIZE = 25
 
 # regexp для валидации текста
 VALID_CHARACTERS_MATCHER = r'[A-Za-zА-Яа-яËЁёë0-9,.?!~’`@\"\'#№$;:%^:&*()_\-=+\\\/\[\]{}<>«»“”–—‒… ]+'
+
+# Путь к файлам локализации Discord-бота
+I18N_PATH = r"./apps/discord_bot/locale"

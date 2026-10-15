@@ -1,0 +1,31 @@
+{
+    "COMMAND_TOPIC_NAME": "тема",
+    "COMMAND_TOPIC_DESC": "Добавляет тему в общую очередь",
+    "ARG_TOPIC_OFFER_NAME": "тема",
+    "ARG_TOPIC_OFFER_DESC": "Ваша тема",
+
+    "COMMAND_MASHUP_NAME": "мэшап",
+    "COMMAND_MASHUP_DESC": "Добавляет мэшап в общую очередь",
+    "ARG_LINK_MASHUP_NAME": "ссылка",
+    "ARG_LINK_MASHUP_DESC": "Ссылка на видео с YouTube",
+
+    "COMMAND_STANDUP_NAME": "стэндап",
+    "COMMAND_STANDUP_DESC": "Добавляет стэндап в общую очередь",
+    "ARG_STANDUP_OFFER_NAME": "тема",
+    "ARG_STANDUP_OFFER_DESC": "Тема стэндапа",
+    "ARG_STANDUP_EXPLICIT_NAME": "конкретный_персонаж",
+    "ARG_STANDUP_EXPLICIT_DESC": "Использовать конкретного персонажа?",
+
+    "COMMAND_CHAT_NAME": "беседа",
+    "COMMAND_CHAT_DESC": "Добавляет беседу (только персонажи из темы) в общую очередь",
+    "ARG_CHAT_OFFER_NAME": "тема",
+    "ARG_CHAT_OFFER_DESC": "Ваша тема",
+
+    "CHOICE_YES": "Да",
+    "CHOICE_NO": "Нет",
+
+    "COMMAND_QUOTE_NAME": "цитата",
+    "COMMAND_QUOTE_DESC": "Публикация цитаты",
+    "ARG_QUOTE_TEXT_NAME": "текст",
+    "ARG_QUOTE_TEXT_DESC": "Текст цитаты"
+}

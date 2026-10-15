@@ -29,7 +29,8 @@ class MashupView(disnake.ui.View):
         self.finished: bool = False
 
         self.all_options = all_options
-        self.current_options = [disnake.SelectOption(label=o.value, value=o.name) for o in chunk_options(all_options, self.page, PAGE_SIZE)]
+        self.value_to_label = {option.value: option.label for option in all_options}
+        self.current_options = [option for option in chunk_options(all_options, self.page, PAGE_SIZE)]
 
         self.voice_select = VoiceSelect()
         self.character_select = CharacterSelect(page=self.page, total_pages=self.total_pages, options=self.current_options)
@@ -54,14 +55,14 @@ class MashupView(disnake.ui.View):
 
     def rebuild_character_select(self):
         self.remove_item(self.character_select)
-        self.current_options = [disnake.SelectOption(label=o.value, value=o.name) for o in chunk_options(self.all_options, self.page, PAGE_SIZE)]
+        self.current_options = [option for option in chunk_options(self.all_options, self.page, PAGE_SIZE)]
         self.character_select = CharacterSelect(page=self.page, total_pages=self.total_pages, options=self.current_options)
         self.add_item(self.character_select)
 
     def build_embed(self, status_text: str | None = None) -> disnake.Embed:
         embed = disnake.Embed(title="Отправка мэшапа", description=f"Ссылка: {self.link}", color=0x8ec6d0)
         embed.add_field(name="Голосовая модель", value=self.voice_model or "Не выбрана", inline=False)
-        embed.add_field(name="Персонаж", value=self.character or "Не выбран", inline=False)
+        embed.add_field(name="Персонаж", value=self.value_to_label.get(self.character, "Не выбран"), inline=False)
 
         if status_text:
             embed.add_field(name="Статус", value=status_text, inline=False)
