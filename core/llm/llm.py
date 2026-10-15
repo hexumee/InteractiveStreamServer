@@ -13,7 +13,7 @@ class Llm:
 
     def make_prompt_gpt(self, prompt: str) -> str:
         completion = self._openai_client.chat.completions.create(
-            model="gpt-5.4-mini",
+            model="gpt-6-luna",
             messages=[{"role": "user", "content": prompt}],
         )
 
@@ -21,7 +21,7 @@ class Llm:
 
     def make_prompt_gemini(self, prompt: str) -> str:
         response = self._gemini_client.models.generate_content(
-            model="gemini-3.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
         )
 
