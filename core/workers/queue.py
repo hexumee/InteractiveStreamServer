@@ -53,20 +53,20 @@ class QueueWorker:
     async def add_timeout(self, user_id: str | int, task_type: ActivityVariantType, incomplete_tasks_count: int) -> int:
         task_group = "heavy" if task_type == ActivityVariantType.MASHUP else "general"
 
-        new_timeout = 60
         if task_type == ActivityVariantType.MASHUP:
             new_timeout = 600
         else:
-            if incomplete_tasks_count <= 5:
-                new_timeout = 60
-            elif 5 < incomplete_tasks_count <= 7:
-                new_timeout = 120
-            elif 7 < incomplete_tasks_count <= 10:
-                new_timeout = 180
-            elif 10 < incomplete_tasks_count <= 15:
-                new_timeout = 300
-            elif incomplete_tasks_count > 15:
-                new_timeout = 600
+            """
+            incomplete_tasks_count | new_timeout
+            ---------------------- | -----------
+            [0; 3)                 | 180
+            [3; 6)                 | 270
+            [6; 9)                 | 360
+            [9; 12)                | 450
+            [12; 15)               | 540
+            [15; +inf)             | 600
+            """
+            new_timeout = min(600, 180 + 90 * (incomplete_tasks_count // 3))
 
         async with self._lock:
             self._timeouts.setdefault(user_id, {})
@@ -179,8 +179,8 @@ class QueueWorker:
                 payload_obj = Chat(row_id, payload_service, payload_type, additional_info={"from": user, "topic": text})
 
             if not payload_obj.has_cached_response():
-                # response = await asyncio.to_thread(self._llm.make_prompt_gpt, payload_obj.generate_prompt(True))
-                response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(False), provider="openai")
+                # response = await asyncio.to_thread(self._llm.make_request_deepseek, payload_obj.generate_prompt(use_alternative_prompt=True))
+                response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(use_alternative_prompt=False), provider="openai")
 
                 await self._client.emit("log_scenario", {"row_id": row_id, "source": payload_service.value, "message": response.replace("\n\n", "\n")})
                 payload_obj.set_cached_response(response)
