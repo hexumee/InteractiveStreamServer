@@ -1,3 +1,4 @@
+import aiohttp
 import asyncio
 import edge_tts
 import os
@@ -127,7 +128,16 @@ class Chat(Activity):
 
                 if character_phrase != "" and character_phrase != "...":
                     if not self._repository.exists(self.payload_path, f"raw_phrase_{index}.wav", emptiness_intolerance=True):
-                        await edge_tts.Communicate(character_phrase, base_voice_model, rate="+3%").save(self._repository.expand(self.payload_path, f"raw_phrase_{index}.wav"))
+                        for attempt in range(6):
+                            try:
+                                await edge_tts.Communicate(character_phrase, base_voice_model, rate="+3%").save(self._repository.expand(self.payload_path, f"raw_phrase_{index}.wav"))
+                                break
+                            except (aiohttp.client_exceptions.WSServerHandshakeError, aiohttp.client_exceptions.ClientConnectorError):
+                                if attempt == 5:    # attempts [0; 4] have failed
+                                    raise RuntimeError("Unable to connect to Edge TTS after 5 attempts, stopping...")
+
+                                print(f"Connection failed (attempt #{attempt+1}), delaying for 5 seconds...")
+                                await asyncio.sleep(5)
                 else:
                     self._repository.copy(self.payload_path, "media/silence.wav")
                     self._repository.rename(self.payload_path, "silence.wav", f"raw_phrase_{index}.wav")
