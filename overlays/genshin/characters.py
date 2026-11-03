@@ -76,6 +76,18 @@ CHARACTERS_INFO = {
         "transpose": -4,
         "transpose_en": -2
     },
+    "Асмодей": {
+        "name": "Асмодей",
+        "description": "Пол: Женский, Регион: нет, Описание: Одна из четырёх Сияющих теней Фанета, называющаяся Повелительницей пространства. Она стала катализатором всех последующих событий, разделив близнецов и заточив их в Тейвате.",
+        "actor": "Asmoday",
+        "region": "",
+        "base_voice_model": "ru-RU-SvetlanaNeural",
+        "actual_voice_model": "Asmoday",
+        "base_voice_model_en": "en-US-JennyNeural",
+        "actual_voice_model_en": "AsmodayEN",
+        "transpose": 0,
+        "transpose_en": 0
+    },
     "Ахав": {
         "name": "Ахав",
         "description": "Пол: Мужской, Регион: Натлан, Описание: Самопровозглашенный 'Всемогущий повелитель драконов' – компаньон Кинича, в котором он видит своего 'слугу'. Говорит агрессивно и с сарказмом.",
@@ -940,6 +952,18 @@ CHARACTERS_INFO = {
         "transpose": 2,
         "transpose_en": 1
     },
+    "Ной": {
+        "name": "Ной",
+        "description": "Пол: Мужской, Регион: Снежная, Описание: Альв аристократического происхождения. Он видел эпохи, предшествующие нынешней, и относится к текущим событиям спокойно и отстранённо.",
+        "actor": "Noy",
+        "region": "Snezhnaya",
+        "base_voice_model": "ru-RU-DmitryNeural",
+        "actual_voice_model": "Noy",
+        "base_voice_model_en": "en-US-AndrewNeural",
+        "actual_voice_model_en": "NoyEN",
+        "transpose": 0,
+        "transpose_en": 0
+    },
     "Ноэлль": {
         "name": "Ноэлль",
         "description": "Пол: Женский, Регион: Мондштадт, Описание: Горничная Ордо Фавониус, которая страстно мечтает однажды пополнить ряды ордена.",
@@ -991,7 +1015,6 @@ CHARACTERS_INFO = {
     "Паймон": {
         "name": "Паймон",
         "description": "Пол: Женский, Регион: нет, Описание: Жизнерадостная и общительная, но несколько наивная и излишне прямолинейная. Является компаньоном Путешественника и говорит о себе в третьем лице.",
-        "description_en": "Gender: Female, speaks about herself in the third person",
         "actor": "Paimon",
         "region": "",
         "base_voice_model": "ru-RU-SvetlanaNeural",
@@ -1060,6 +1083,18 @@ CHARACTERS_INFO = {
         "actual_voice_model_en": "RaidenEN",
         "transpose": 1,
         "transpose_en": 3
+    },
+    "Рери": {
+        "name": "Рери",
+        "description": "Пол: Мужской, Регион: Каэнри'ах, Описание: Один из Пяти грешников Каэнри’ах и повелитель Дикой Охоты. Некогда он пожертвовал прежней жизнью ради спасения возлюбленной, но в итоге превратился в безжалостное существо, одержимое своей целью.",
+        "actor": "Rerir",
+        "region": "",
+        "base_voice_model": "ru-RU-DmitryNeural",
+        "actual_voice_model": "Rerir",
+        "base_voice_model_en": "en-US-BrianNeural",
+        "actual_voice_model_en": "RerirEN",
+        "transpose": -2,
+        "transpose_en": 0
     },
     "Ризли": {
         "name": "Ризли",
@@ -1280,7 +1315,6 @@ CHARACTERS_INFO = {
     "Странник": {
         "name": "Странник",
         "description": "Пол: Мужской, Регион: Сумеру, Описание: Скиталец, личность которого остаётся загадкой. Своими высказываниями и действиями на ищущих просветления сюгэндзя совсем не похож. Также известен как Скарамучча, бывший предвестник Фатуи №6.",
-        "description_en": "Gender: Male, aka Scaramouche",
         "actor": "Wanderer",
         "region": "Sumeru",
         "base_voice_model": "ru-RU-DmitryNeural",
@@ -1329,7 +1363,6 @@ CHARACTERS_INFO = {
     "Тарталья": {
         "name": "Тарталья",
         "description": "Пол: Мужской, Регион: Снежная, Описание: Номер одиннадцать из Предвестников Фатуи, искусный воин, также известный под именем Чайльд.",
-        "description_en": "Gender: Male, aka Childe",
         "actor": "Tartaglia",
         "region": "Snezhnaya",
         "base_voice_model": "ru-RU-DmitryNeural",
@@ -1741,6 +1774,13 @@ CASES_MAP = {
     "Альбеду": CHARACTERS_INFO["Альбедо"],
     "Альбедом": CHARACTERS_INFO["Альбедо"],
 
+    'Асмодей': CHARACTERS_INFO["Асмодей"],
+    'Асмодея': CHARACTERS_INFO["Асмодей"],
+    'Асмодею': CHARACTERS_INFO["Асмодей"],
+    'Асмодее': CHARACTERS_INFO["Асмодей"],
+    'Асмодеем': CHARACTERS_INFO["Асмодей"],
+    'Асмодеей': CHARACTERS_INFO["Асмодей"],
+
     'Арлекино': CHARACTERS_INFO["Арлекино"],
     'Арлекина': CHARACTERS_INFO["Арлекино"],
     'Арлекины': CHARACTERS_INFO["Арлекино"],
@@ -2096,6 +2136,7 @@ CASES_MAP = {
     'Иллуге': CHARACTERS_INFO["Иллуги"],
     'Иллугу': CHARACTERS_INFO["Иллуги"],
     'Иллугой': CHARACTERS_INFO["Иллуги"],
+    'Иллуга': CHARACTERS_INFO["Иллуги"],
 
     'Инеффа': CHARACTERS_INFO["Инеффа"],
     'Инеффы': CHARACTERS_INFO["Инеффа"],
@@ -2691,6 +2732,12 @@ CASES_MAP = {
     'Нилу': CHARACTERS_INFO["Нилу"],
     'Нилоу': CHARACTERS_INFO["Нилу"],
 
+    'Ной': CHARACTERS_INFO["Ной"],
+    'Ноя': CHARACTERS_INFO["Ной"],
+    'Ною': CHARACTERS_INFO["Ной"],
+    'Ное': CHARACTERS_INFO["Ной"],
+    'Ноем': CHARACTERS_INFO["Ной"],
+
     'Ноэлль': CHARACTERS_INFO["Ноэлль"],
     'Ноэлле': CHARACTERS_INFO["Ноэлль"],
     'Ноэль': CHARACTERS_INFO["Ноэлль"],
@@ -2850,6 +2897,13 @@ CASES_MAP = {
     "Рейне": CHARACTERS_INFO["Рэйндоттир"],
     "Рейном": CHARACTERS_INFO["Рэйндоттир"],
     "Рейной": CHARACTERS_INFO["Рэйндоттир"],
+
+    "Рери": CHARACTERS_INFO["Рери"],
+    "Рерир": CHARACTERS_INFO["Рери"],
+    "Рерира": CHARACTERS_INFO["Рери"],
+    "Рериру": CHARACTERS_INFO["Рери"],
+    "Рерире": CHARACTERS_INFO["Рери"],
+    "Рериром": CHARACTERS_INFO["Рери"],
 
     "Ризли": CHARACTERS_INFO["Ризли"],
     "Уизли": CHARACTERS_INFO["Ризли"],
@@ -3278,6 +3332,7 @@ CASES_MAP = {
     "Царице": CHARACTERS_INFO["Царица"],
     "Царицу": CHARACTERS_INFO["Царица"],
     "Царицой": CHARACTERS_INFO["Царица"],
+    "Царицей": CHARACTERS_INFO["Царица"],
     "Анастасия": CHARACTERS_INFO["Царица"],
     "Анастасии": CHARACTERS_INFO["Царица"],
     "Анастасию": CHARACTERS_INFO["Царица"],
@@ -3513,6 +3568,7 @@ CASES_MAP = {
     "Nilou": CHARACTERS_INFO["Нилу"],
     "Ningguang": CHARACTERS_INFO["Нин Гуан"],
     "Noelle": CHARACTERS_INFO["Ноэлль"],
+    "Noy": CHARACTERS_INFO["Ной"],
     "Odette": CHARACTERS_INFO["Одетта"],
     "Ororon": CHARACTERS_INFO["Оророн"],
     "Oz": CHARACTERS_INFO["Оз"],
