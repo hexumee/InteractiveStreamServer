@@ -68,7 +68,12 @@ class Scraper:
                 if current_text != previous_text:
                     previous_text = current_text
                 else:
-                    return current_text
+                    text = "\n".join(
+                        p.get_attribute("textContent").strip()
+                        for p in completion_container.find_elements(By.CSS_SELECTOR, "p")
+                    )
+
+                    return text
         elif provider == "gemini":
             self.driver.get("https://gemini.google.com/app")
             time.sleep(5)
