@@ -20,11 +20,15 @@ from schemas import AddActivityRequest, PushActivityRequest
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     repository = DEPENDENCY_PROVIDER.provide_repository()
+    bert = DEPENDENCY_PROVIDER.provide_bert()
+    rvc = DEPENDENCY_PROVIDER.provide_rvc()
     database = DEPENDENCY_PROVIDER.provide_database()
     sio = DEPENDENCY_PROVIDER.provide_sio()
     queue_worker = DEPENDENCY_PROVIDER.provide_queue_worker()
 
     await asyncio.to_thread(repository.initialize)
+    await asyncio.to_thread(bert.initialize)
+    await asyncio.to_thread(rvc.initialize)
     await database.connect()
     await sio.connect(os.environ["SOCKETIO_SERVER_URL"], transports="websocket", headers={"identity": "restapi_server"})
     await queue_worker.start()

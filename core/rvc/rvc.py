@@ -1,5 +1,4 @@
 import asyncio
-from gradio_client import Client
 
 
 class Rvc:
@@ -8,9 +7,17 @@ class Rvc:
         self._host = host
         print("Initialized RVC API instance!")
 
+    def initialize(self) -> None:
+        from gradio_client import Client
+
+        try:
+            self._pipeline = Client(self._host)
+        except Exception as e:
+            print("Unable to initialize RVC API instance!")
+
     async def convert(self, model_name: str, pitch: int, input_path: str, output_path: str):
         if self._pipeline is None:
-            self._pipeline = await asyncio.to_thread(Client, self._host)
+            await asyncio.to_thread(self.initialize)
 
         await asyncio.to_thread(self._pipeline.predict,
                                     pitch,  # Pitch
