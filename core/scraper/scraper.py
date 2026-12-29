@@ -1,3 +1,4 @@
+import os
 import pathlib
 import random
 import time
@@ -38,6 +39,19 @@ class Scraper:
             self.driver.get("https://chatgpt.com/?temporary-chat=true")
             time.sleep(5)
 
+            # Закончилась сессия, автологин по e-mail
+            if self.driver.current_url.startswith("https://chatgpt.com/auth/login"):
+                print("We are kicked out, trying to login...")
+
+                email_input = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.CSS_SELECTOR, 'input[type="email"][name="username"]')))
+                email_input.click()
+                email_input.clear()
+
+                email_input.send_keys(os.environ["OPENAI_CREDENTIALS_EMAIL"])
+                email_input.send_keys(Keys.ENTER)
+
+                time.sleep(5)
+
             try:
                 field = WebDriverWait(self.driver, 60).until(EC.presence_of_element_located((By.CLASS_NAME, "ProseMirror")))
                 field.click()
@@ -65,13 +79,14 @@ class Scraper:
                 completion_container = WebDriverWait(self.driver, 120).until(EC.presence_of_element_located((By.CSS_SELECTOR, 'div[data-markdown-text-style="assistant-message"]')))
                 current_text = completion_container.text
 
+                # срабатывает при плохом соединении (ответ подгружается позже или после фразы "Не удалось загрузить ответ")
+                if current_text == "" or current_text.startswith("Не у"):
+                    time.sleep(30)
+
                 if current_text != previous_text:
                     previous_text = current_text
                 else:
-                    text = "\n".join(
-                        p.get_attribute("textContent").strip()
-                        for p in completion_container.find_elements(By.CSS_SELECTOR, "p")
-                    )
+                    text = completion_container.get_attribute("innerText").strip()
 
                     return text
         elif provider == "gemini":
