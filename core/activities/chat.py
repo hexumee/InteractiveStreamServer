@@ -6,6 +6,7 @@ import random
 import pydub
 import regex
 import subprocess
+from collections.abc import Callable
 from edge_tts.constants import TRUSTED_CLIENT_TOKEN
 
 from core.base import Activity
@@ -109,7 +110,7 @@ class Chat(Activity):
 
         return BASE_PROMPT.format(", ".join(characters_with_description), self.payload_manifest_data["topic"])
 
-    async def generate_payload(self) -> None:
+    async def generate_payload(self, *, can_use_rvc: Callable[[], bool] | None = None) -> StatusType:
         await self._database.update_activity_status(self.activity_id, StatusType.IN_PROGRESS)
 
         lines = self.get_cached_response().split("\n")
@@ -138,8 +139,12 @@ class Chat(Activity):
 
                                 print(f"Connection failed (attempt #{attempt+1}), delaying for 5 seconds...")
                                 await asyncio.sleep(5)
-                else:
+                elif not self._repository.exists(self.payload_path, f"raw_phrase_{index}.wav", emptiness_intolerance=True):
                     self._repository.copy(self.payload_path, "media/silence.wav")
+
+                    if self._repository.exists(self.payload_path, f"raw_phrase_{index}.wav"):
+                        self._repository.delete(self.payload_path, f"raw_phrase_{index}.wav")
+
                     self._repository.rename(self.payload_path, "silence.wav", f"raw_phrase_{index}.wav")
 
                 self.payload_manifest_data["payload"].append({"actor": CHARACTER_NAME_MATCHER[character_name]["actor"], "phrase": character_phrase, "audio_path": f"{self.payload_path}phrase_{index}.wav"})
@@ -161,6 +166,10 @@ class Chat(Activity):
                                                                                          "silence": False if character_phrase != "" and character_phrase != "..." else True,
                                                                                          "voice_model": voice_model,
                                                                                          "transpose": CHARACTER_NAME_MATCHER[character_name]["transpose_en"] if using_eng_vm else CHARACTER_NAME_MATCHER[character_name]["transpose"]}]})
+
+        if can_use_rvc is not None and not can_use_rvc():
+            await self._database.update_activity_status(self.activity_id, StatusType.DETACHED)
+            return StatusType.DETACHED
 
         for (index, data) in zip(list(range(len(lines))), await self._bert.predict([regex.match(PATTERN_CHARACTER_PHRASE_DETECTOR, line).group(0).strip() for line in lines])):
             self.payload_manifest_data["payload"][index]["emotion"] = data["label"]
@@ -226,3 +235,4 @@ class Chat(Activity):
         self.cleanup()
 
         await self._database.update_activity_status(self.activity_id, StatusType.READY)
+        return StatusType.READY

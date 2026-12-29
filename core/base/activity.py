@@ -2,9 +2,10 @@ import json
 import os
 import regex
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
 from core.providers import DEPENDENCY_PROVIDER
-from core.types import ActivityVariantType, ActivitySourceType, OverlayVariantType
+from core.types import ActivityVariantType, ActivitySourceType, OverlayVariantType, StatusType
 
 match OverlayVariantType(os.environ["OVERLAY_MODE"]):
     case OverlayVariantType.GENSHIN:
@@ -72,7 +73,7 @@ class Activity(ABC):
             raise ValueError("Final response can't be empty!")
 
     @abstractmethod
-    def generate_payload(self) -> None:
+    async def generate_payload(self, *, can_use_rvc: Callable[[], bool] | None = None) -> StatusType:
         raise NotImplementedError
 
     def generate_manifest(self) -> None:

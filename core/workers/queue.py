@@ -27,26 +27,34 @@ class QueueWorker:
         self._llm = DEPENDENCY_PROVIDER.provide_llm()
 
         self._tasks = []
+        self._mashup_task: asyncio.Task | None = None
 
     async def start(self):
         if self._tasks:
             return
 
+        restored_ready_ids = await self._database.restore_before_crash_state()
         await asyncio.to_thread(DEPENDENCY_PROVIDER.provide_scraper().launch)
 
         self._tasks.extend([
             asyncio.create_task(self._worker()),
             asyncio.create_task(self._timeout_worker()),
             asyncio.create_task(self._rerun_skipped_tasks()),
-            asyncio.create_task(self._restore_from_database()),
+            asyncio.create_task(self._restore_ready_activities(restored_ready_ids)),
         ])
 
     async def stop(self):
-        for task in self._tasks:
+        tasks = list(self._tasks)
+        if self._mashup_task is not None:
+            tasks.append(self._mashup_task)
+
+        for task in tasks:
             task.cancel()
 
-        await asyncio.gather(*self._tasks, return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
+
         self._tasks.clear()
+        self._mashup_task = None
 
         await asyncio.to_thread(DEPENDENCY_PROVIDER.provide_scraper().destroy)
 
@@ -93,6 +101,12 @@ class QueueWorker:
     def is_active(self):
         return self._queue_paused.is_set()
 
+    def is_mashup_running(self) -> bool:
+        return self._mashup_task is not None and not self._mashup_task.done()
+
+    def can_use_rvc(self) -> bool:
+        return not self.is_mashup_running()
+
     def pause(self):
         self._queue_paused.clear()
 
@@ -105,10 +119,14 @@ class QueueWorker:
             print("Going to re-run skipped tasks!")
             await self._database.rerun_skipped_tasks()
 
-    async def _restore_from_database(self):
+    async def _restore_ready_activities(self, activity_ids: list[int]):
+        if not activity_ids:
+            return
+
         await asyncio.sleep(30)
-        print("Going to restore ready and incomplete tasks!")
-        await self._database.restore_before_crash_state()
+
+        print("Going to restore ready tasks!")
+        await self._database.restore_ready_activities(activity_ids)
 
     async def _timeout_worker(self):
         while True:
@@ -131,27 +149,40 @@ class QueueWorker:
         while True:
             await self._queue_paused.wait()
 
-            current_task_info = await self._database.get_next_pending_task()
+            mashup_running = self.is_mashup_running()
+            current_task_info = await self._database.get_next_available_task(mashup_running=mashup_running)
 
             if current_task_info is None:
-                await self._client.emit("queue_is_empty")
+                if not mashup_running:
+                    await self._client.emit("queue_is_empty")
+
                 await asyncio.sleep(1)
                 continue
 
-            try:
-                await self._handle_activity(current_task_info)
-            except (RuntimeError, Exception) as _:
-                print(traceback.format_exc())
+            if current_task_info.payload_type == ActivityVariantType.MASHUP:
+                await self._database.update_activity_status(current_task_info.row_id, StatusType.DETACHED)
+                self._mashup_task = asyncio.create_task(self._run_activity(current_task_info))
+            else:
+                await self._run_activity(current_task_info)
 
-                await self._database.update_activity_status(current_task_info.row_id, StatusType.SKIPPED)
-                self._fails_counter[current_task_info.row_id] = self._fails_counter.get(current_task_info.row_id, 0) + 1
+    async def _run_activity(self, task_info: ActivityInfo):
+        try:
+            status = await self._handle_activity(task_info)
 
-                if self._fails_counter[current_task_info.row_id] > 3:
-                    print(f"Task #{current_task_info.row_id} has failed more than 3 times.")
-                    del self._fails_counter[current_task_info.row_id]
-                    await self._database.update_activity_status(current_task_info.row_id, StatusType.FAILED)
+            if status == StatusType.READY:
+                self._fails_counter.pop(task_info.row_id, None)
+        except Exception:
+            print(traceback.format_exc())
 
-    async def _handle_activity(self, func_args: ActivityInfo):
+            await self._database.update_activity_status(task_info.row_id, StatusType.SKIPPED)
+            self._fails_counter[task_info.row_id] = self._fails_counter.get(task_info.row_id, 0) + 1
+
+            if self._fails_counter[task_info.row_id] > 3:
+                print(f"Task #{task_info.row_id} has failed more than 3 times.")
+                del self._fails_counter[task_info.row_id]
+                await self._database.update_activity_status(task_info.row_id, StatusType.FAILED)
+
+    async def _handle_activity(self, func_args: ActivityInfo) -> StatusType:
         row_id: int = func_args.row_id
         payload_type: ActivityVariantType = func_args.payload_type
         payload_service: ActivitySourceType = func_args.payload_service
@@ -169,6 +200,7 @@ class QueueWorker:
         if payload_type == ActivityVariantType.MASHUP:
             payload_obj = Mashup(row_id, payload_service, payload_type, additional_info={"from": user, "link": link, "preferred_character": preference, "voice_model": voice_model})
         elif payload_type in (ActivityVariantType.TOPIC, ActivityVariantType.STANDUP, ActivityVariantType.CHAT):
+            await self._database.update_activity_status(row_id, StatusType.IN_PROGRESS)
             text = regex.sub(r"#search", "", text, flags=regex.IGNORECASE).strip()
 
             if payload_type == ActivityVariantType.TOPIC:
@@ -180,12 +212,14 @@ class QueueWorker:
 
             if not payload_obj.has_cached_response():
                 # response = await asyncio.to_thread(self._llm.make_request_deepseek, payload_obj.generate_prompt(use_alternative_prompt=True))
-                response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(use_alternative_prompt=False), provider="openai")
+                response = await asyncio.to_thread(self._scraper.get_response, payload_obj.generate_prompt(use_alternative_prompt=not False), provider="openai")
 
                 await self._client.emit("log_scenario", {"row_id": row_id, "source": payload_service.value, "message": response.replace("\n\n", "\n")})
                 payload_obj.set_cached_response(response)
 
-        await payload_obj.generate_payload()
+        status = await payload_obj.generate_payload(can_use_rvc=self.can_use_rvc)
+        if status == StatusType.DETACHED:
+            return status
 
         payload_manifest = json.loads(self._repository.read(payload_obj.payload_path, "manifest.json"))
         await self._client.emit("activity_is_ready", {"priority": row_id,
@@ -197,3 +231,5 @@ class QueueWorker:
                                                       "link": link,
                                                       "region": payload_manifest["region"],
                                                       "payload": payload_manifest["payload"]})
+
+        return StatusType.READY

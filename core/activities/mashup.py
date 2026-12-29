@@ -3,6 +3,7 @@ import pydub
 import regex
 import subprocess
 import yt_dlp
+from collections.abc import Callable
 
 from core.base import Activity
 from core.providers import DEPENDENCY_PROVIDER
@@ -26,10 +27,17 @@ class Mashup(Activity):
         self._uvr = DEPENDENCY_PROVIDER.provide_uvr()
         self._rvc = DEPENDENCY_PROVIDER.provide_rvc()
 
-    async def generate_payload(self):
-        await self._database.update_activity_status(self.activity_id, StatusType.IN_PROGRESS)
+    async def generate_payload(self, *, can_use_rvc: Callable[[], bool] | None = None) -> StatusType:
+        await self._database.update_activity_status(self.activity_id, StatusType.DETACHED)
 
-        params = await asyncio.to_thread(yt_dlp.YoutubeDL({'noplaylist': True}).extract_info, self.payload_manifest_data["link"], download=False)
+        params = await asyncio.to_thread(yt_dlp.YoutubeDL({
+            'noplaylist': True,
+            "cookiesfrombrowser": ("firefox",),
+            "js_runtimes": {
+                "deno": {
+                    "path": r"./bin/deno/deno.exe",
+                },
+            }}).extract_info, self.payload_manifest_data["link"], download=False)
         yt_duration = params.get("duration", 601)
 
         await self._database.update_activity_video_name(self.activity_id, params.get("title", ""))
@@ -51,9 +59,11 @@ class Mashup(Activity):
             "format": "bestaudio/best",
             "outtmpl": str(self._repository.expand(self.payload_path, "source")),
             'noplaylist': True,
-            'extractor_args': {
-                'youtube': {
-                    'player_client': ['default', '-tv_simply', '-android_sdkless'],
+            'retries': 5,
+            "cookiesfrombrowser": ("firefox",),
+            "js_runtimes": {
+                "deno": {
+                    "path": r"./bin/deno/deno.exe",
                 },
             },
             "postprocessors": [{
@@ -190,3 +200,4 @@ class Mashup(Activity):
         self.cleanup()
 
         await self._database.update_activity_status(self.activity_id, StatusType.READY)
+        return StatusType.READY

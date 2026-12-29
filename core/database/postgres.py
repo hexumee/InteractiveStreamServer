@@ -48,28 +48,33 @@ class PostgresDB:
 
         await self._connection.commit()
 
-    async def restore_before_crash_state(self) -> None:
+    async def restore_before_crash_state(self) -> list[int]:
         async with self._connection.cursor() as cursor:
             await cursor.execute('UPDATE public."Payloads" SET status = %s WHERE status = %s', ('READY', 'PRESENTING',))
-            await cursor.execute('UPDATE public."Payloads" SET status = %s WHERE status = %s', ('PENDING', 'IN_PROGRESS',))
-            await cursor.execute('UPDATE public."Payloads" SET status = %s WHERE status = %s', ('PENDING', 'DELAYED',))
-            await cursor.execute('UPDATE public."Payloads" SET status = %s WHERE status = %s', ('PENDING', 'SKIPPED',))
+            await cursor.execute('UPDATE public."Payloads" SET status = %s WHERE status = ANY(%s)', ('PENDING', ['IN_PROGRESS', 'DELAYED', 'SKIPPED', 'DETACHED'],))
+            await cursor.execute('SELECT id FROM public."Payloads" WHERE status = %s ORDER BY id', ('READY',))
+
+            ready_ids = [row['id'] for row in await cursor.fetchall()]
 
         await self._connection.commit()
 
+        return ready_ids
+
+    async def restore_ready_activities(self, activity_ids: list[int]) -> None:
         async with self._connection.cursor() as cursor:
-            await cursor.execute('SELECT * FROM public."Payloads" WHERE status = %s ORDER BY status DESC, id', ('READY',))
-            async for row in cursor:
-                if row["status"] == StatusType.READY.value:
-                    await asyncio.to_thread(
-                        requests.post,
-                        "http://localhost:8000/push_ready_activity",
-                        json={
-                            "activity_id": row["id"],
-                            "activity_type": row["type"],
-                            "activity_service": row["service"],
-                        },
-                    )
+            await cursor.execute('SELECT * FROM public."Payloads" WHERE status = %s AND id = ANY(%s) ORDER BY id', ('READY', activity_ids,))
+            ready_tasks = await cursor.fetchall()
+
+        for row in ready_tasks:
+            await asyncio.to_thread(
+                requests.post,
+                "http://localhost:8000/push_ready_activity",
+                json={
+                    "activity_id": row["id"],
+                    "activity_type": row["type"],
+                    "activity_service": row["service"],
+                },
+            )
 
     async def get_dummies(self) -> list[DummyInfo]:
         dummies = []
@@ -111,7 +116,8 @@ class PostgresDB:
         running_tasks = []
 
         async with self._connection.cursor() as cursor:
-            await cursor.execute('SELECT * FROM public."Payloads" WHERE type = ANY(%s) and status = %s and service = ANY(%s) ORDER BY id', (['TOPIC', 'MASHUP', 'STANDUP', 'CHAT'], 'IN_PROGRESS', ['Discord', 'Telegram'],))
+            await cursor.execute('SELECT * FROM public."Payloads" WHERE type = ANY(%s) and status = ANY(%s) and service = ANY(%s) ORDER BY id', (['TOPIC', 'MASHUP', 'STANDUP', 'CHAT'], ['IN_PROGRESS', 'DETACHED'], ['Discord', 'Telegram'],))
+
             async for row in cursor:
                  match (row["type"], row["service"]):
                     case (ActivityVariantType.TOPIC.value, ActivitySourceType.DISCORD.value):
@@ -165,9 +171,19 @@ class PostgresDB:
 
         await self._connection.commit()
 
-    async def get_next_pending_task(self) -> ActivityInfo | None:
+    async def get_next_available_task(self, mashup_running: bool = False) -> ActivityInfo | None:
         async with self._connection.cursor() as cursor:
-            await cursor.execute('SELECT * FROM public."Payloads" WHERE type = ANY(%s) and status = %s ORDER BY id', (['TOPIC', 'MASHUP', 'STANDUP', 'CHAT'], 'PENDING',))
+            text_types = ['TOPIC', 'STANDUP', 'CHAT']
+
+            if mashup_running:
+                await cursor.execute('SELECT * FROM public."Payloads" WHERE type = ANY(%s) AND status = %s ORDER BY id LIMIT 1', (text_types, 'PENDING',))
+            else:
+                await cursor.execute('''SELECT * FROM public."Payloads"
+                                        WHERE (type = ANY(%s) AND status = %s)
+                                           OR (type = ANY(%s) AND status = %s)
+                                        ORDER BY CASE WHEN status = %s THEN 0 ELSE 1 END, id
+                                        LIMIT 1''',
+                                     (text_types + ['MASHUP'], 'PENDING', text_types, 'DETACHED', 'DETACHED',))
             response = await cursor.fetchone()
 
             if response is None:
@@ -211,7 +227,7 @@ class PostgresDB:
 
     async def get_previous_tasks_count_for_user(self, user: str) -> int:
         async with self._connection.cursor() as cursor:
-            await cursor.execute('SELECT COUNT(*) FROM public."Payloads" WHERE "user" = %s and status = ANY(%s) GROUP BY "user"', (user, ['READY', 'IN_PROGRESS', 'PENDING', 'DELAYED'],))
+            await cursor.execute('SELECT COUNT(*) FROM public."Payloads" WHERE "user" = %s and status = ANY(%s) GROUP BY "user"', (user, ['READY', 'IN_PROGRESS', 'PENDING', 'DELAYED', 'DETACHED'],))
             response = await cursor.fetchone()
 
             return response['count'] if response is not None else 0
@@ -229,7 +245,7 @@ class PostgresDB:
                                     FROM public."Payloads" 
                                     WHERE status = ANY(%s) 
                                     ORDER BY type_val
-                                    """, (['READY', 'IN_PROGRESS', 'PENDING'], ['READY', 'IN_PROGRESS', 'PENDING'],))
+                                    """, (['READY', 'IN_PROGRESS', 'PENDING', 'DETACHED'], ['READY', 'IN_PROGRESS', 'PENDING', 'DETACHED'],))
             response = await cursor.fetchall()
 
             # ничего раньше нет и учитываем время генерации и показа единственной активности
